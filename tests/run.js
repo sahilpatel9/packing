@@ -7,6 +7,7 @@ import { results } from './harness.js';
 import './rules.test.js';
 import './rotation.test.js';
 import './importer.test.js';
+import './describe.test.js';
 
 const failed = results.filter((r) => !r.ok);
 const out = typeof print === 'function' ? print : console.log;

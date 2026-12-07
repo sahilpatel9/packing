@@ -132,6 +132,7 @@ export function renderResults() {
       <h1>${esc(tripTitle(trip))}</h1>
       <p class="dates">${esc(fmtDate(trip.start))} to ${esc(fmtDate(trip.end, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}${where ? `, ${esc(where)}` : ''}</p>
       <p class="gist">${esc(gist(list.summary, unit))}</p>
+      ${trip.note ? `<p class="trip-note"><span class="why">Your note:</span> ${esc(trip.note)}</p>` : ''}
     </header>
     ${rail(trip.days, list.washDays, unit)}
     ${list.notes.length ? `<ul class="notes">${list.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}

@@ -116,18 +116,25 @@ export const findKind = (category, id) => kindsFor(category).find((k) => k.id ==
 // The tags an item counts as having: its own, plus any its kind implies.
 export const effectiveTags = (item) => [...new Set([...(item.tags || []), ...(findKind(item.category, item.kind)?.implies || [])])];
 
+// A trip can be several of these at once, or none (a plain, casual trip).
 export const TRIP_TYPES = [
   { id: 'city', label: 'City break' },
   { id: 'beach', label: 'Beach' },
   { id: 'outdoors', label: 'Outdoors' },
+  { id: 'safari', label: 'Safari' },
   { id: 'business', label: 'Work trip' },
   { id: 'family', label: 'Visiting people' },
 ];
+
+// The kinds a trip has. Trips saved before kinds could be combined have a single `type`.
+export const tripKinds = (trip) => (Array.isArray(trip?.types) ? trip.types : trip?.type ? [trip.type] : []);
 
 // unit: what the count means; null = a simple yes/no activity.
 export const ACTIVITIES = [
   { id: 'hiking', label: 'Hiking', unit: 'days' },
   { id: 'gym', label: 'Gym or running', unit: 'sessions' },
+  { id: 'sport', label: 'Sport (padel, tennis, football)', unit: 'sessions' },
+  { id: 'golf', label: 'Golf', unit: 'rounds' },
   { id: 'swim', label: 'Swimming', unit: 'days' },
   { id: 'formal', label: 'Formal dinner or event', unit: 'events' },
   { id: 'business', label: 'Meetings', unit: 'days' },

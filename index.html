@@ -73,6 +73,9 @@ document.documentElement.dataset.theme = theme;
 
       <fieldset class="field">
         <legend>Kind of trip</legend>
+        <textarea id="trip-note" rows="3" maxlength="300" placeholder="A relaxed week in Kenya: safari, a few beach days and padel twice" aria-label="Describe the trip in your own words" aria-describedby="note-help"></textarea>
+        <p class="help" id="note-help">Describe it in your own words, tick what applies, or both. Words the app knows, such as safari, beach or padel, tick the matching boxes for you.</p>
+        <p class="found" id="note-found" role="status" hidden></p>
         <div class="chips" id="type-chips"></div>
         <label class="check"><input type="checkbox" id="international"> Travelling abroad</label>
       </fieldset>

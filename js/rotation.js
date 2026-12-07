@@ -11,12 +11,14 @@ export function matchInventory(list, inventory) {
   const pool = inventory.map((it) => ({ ...it, tags: it.tags || [], left: Math.max(0, it.qty || 1) }));
   const owned = new Set(pool.map((p) => p.category));
   const lines = list.sections.flatMap((s) => s.items).filter((it) => it.slot);
-  // Lines with required tags choose first, so a smart shirt is not used up as a casual top.
-  const order = [...lines].sort((a, b) => (b.slot.tags?.length || 0) - (a.slot.tags?.length || 0));
+  // The pickiest lines choose first: required tags, then the fewest acceptable kinds.
+  // So a smart shirt is not used up as a casual top, nor the only polos before golf gets them.
+  const breadth = (line) => line.slot.kinds?.length || 99;
+  const order = [...lines].sort((a, b) => (b.slot.tags?.length || 0) - (a.slot.tags?.length || 0) || breadth(a) - breadth(b));
   const result = new Map();
 
   for (const line of order) {
-    const { category, kinds, warmth, tags = [], prefer = [], materials = [], avoid = [] } = line.slot;
+    const { category, kinds, warmth, tags = [], prefer = [], materials = [], avoid = [], colours = [] } = line.slot;
     const candidates = pool
       .filter((p) => p.left > 0 && p.category === category)
       .map((p) => ({ p, kindMatch: Boolean(kinds && p.kind && kinds.includes(p.kind)), tags: effectiveTags(p) }))
@@ -34,6 +36,7 @@ export function matchInventory(list, inventory) {
         const fabric = materials.indexOf(c.p.material);
         if (fabric >= 0) score -= Math.max(2, 4 - fabric * 0.5);
         if (avoid.includes(c.p.material)) score += 6;
+        if (colours.includes(c.p.colour)) score -= 5; // e.g. neutral colours on safari
         if (!tags.includes('smart') && c.tags.includes('smart')) score += 3;
         return { p: c.p, score };
       })

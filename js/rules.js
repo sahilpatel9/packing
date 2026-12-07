@@ -1,7 +1,7 @@
 // Packing rules: turns a trip and its daily weather into a packing list.
 // Pure functions only, no browser APIs, so they can be unit-tested anywhere.
 
-import { bandFor, THRESHOLDS as T } from './catalog.js';
+import { bandFor, tripKinds, THRESHOLDS as T } from './catalog.js';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -77,6 +77,9 @@ export function buildPackingList(trip, days) {
   const n = w.n;
   const act = trip.activities || {};
   const rewear = trip.rewear || 'normal';
+  // A trip can be several kinds at once (beach and safari), or none.
+  const kinds = new Set(tripKinds(trip));
+  const is = (...ids) => ids.some((id) => kinds.has(id));
   const { cycle, washDays } = laundryPlan(n, trip.laundry);
   const washing = washDays.length > 0;
   // How many of `count` trip days fall inside one stretch between washes.
@@ -97,6 +100,8 @@ export function buildPackingList(trip, days) {
   if (washing && trip.laundry.mode === 'sink') { fabrics.materials.push('synthetic', 'wool'); fabrics.avoid.push('denim'); }
   if (w.band === 'hot' || w.band === 'warm') fabrics.materials.push('linen', 'cotton');
   if (w.coldDays) fabrics.materials.push('wool', 'fleece');
+  // On safari, neutral colours are chosen first from the clothes you own.
+  const look = is('safari') ? { colours: ['beige', 'green', 'brown', 'grey'] } : {};
 
   // ---- Tops
   const biz = act.business ? perCycle(Math.min(act.business, n)) : 0;
@@ -108,10 +113,14 @@ export function buildPackingList(trip, days) {
   const longWears = TOP_WEARS.long[rewear];
   add('clothes', 'top-short', 'T-shirts or short-sleeve tops', Math.ceil(shortDays / shortWears),
     `${plural(w.bands.hot + w.bands.warm + w.bands.mild, 'mild-to-hot day')}; ${cycleWhy}`,
-    { role: 'top', kind: 'short', wears: shortWears, slot: { category: 'top', kinds: ['tshirt', 'polo', 'tank', 'shirt'], warmth: ['light', 'mid'], ...fabrics } });
+    { role: 'top', kind: 'short', wears: shortWears, slot: { category: 'top', kinds: ['tshirt', 'polo', 'tank', 'shirt'], warmth: ['light', 'mid'], ...fabrics, ...look } });
   add('clothes', 'top-long', 'Long-sleeve tops', Math.ceil(longDays / longWears),
     `${plural(w.bands.mild + w.bands.cool + w.coldDays, 'mild-to-cold day')}; ${cycleWhy}`,
-    { role: 'top', kind: 'long', wears: longWears, slot: { category: 'top', kinds: ['longsleeve', 'shirt'], warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'warm', 'light'], ...fabrics } });
+    { role: 'top', kind: 'long', wears: longWears, slot: { category: 'top', kinds: ['longsleeve', 'shirt'], warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'warm', 'light'], ...fabrics, ...look } });
+  if (is('safari') && longDays === 0) {
+    add('clothes', 'safari-shirt', 'Light long-sleeve shirt', 1, 'keeps sun and insects off on game drives',
+      { slot: { category: 'top', kinds: ['longsleeve', 'shirt'], warmth: ['light', 'mid'], ...fabrics, ...look } });
+  }
 
   // ---- Bottoms
   let bottomWears = BOTTOM_WEARS[rewear];
@@ -127,10 +136,10 @@ export function buildPackingList(trip, days) {
     shorts = shortsShare > 0.6 ? 1 : 0;
   }
   add('clothes', 'bottom-shorts', 'Shorts', shorts, `${plural(w.bands.hot + w.bands.warm, 'warm or hot day')}`,
-    { role: 'bottom', kind: 'shorts', wears: bottomWears, slot: { category: 'bottom', kinds: ['shorts', 'skirt'], warmth: ['light'], ...fabrics } });
+    { role: 'bottom', kind: 'shorts', wears: bottomWears, slot: { category: 'bottom', kinds: ['shorts', 'skirt'], warmth: ['light'], ...fabrics, ...look } });
   add('clothes', 'bottom-trousers', w.coldDays ? 'Warm trousers' : 'Trousers or jeans', bottoms - shorts,
     `each pair is good for about ${plural(bottomWears, 'wear')}`,
-    { role: 'bottom', kind: 'trousers', wears: bottomWears, slot: { category: 'bottom', kinds: ['jeans', 'trousers', 'leggings'], warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'light', 'warm'], ...fabrics } });
+    { role: 'bottom', kind: 'trousers', wears: bottomWears, slot: { category: 'bottom', kinds: ['jeans', 'trousers', 'leggings'], warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'light', 'warm'], ...fabrics, ...look } });
 
   add('clothes', 'underwear', 'Underwear', cycle + 1, `one a day plus a spare; ${cycleWhy}`, { slot: { category: 'underwear', ...fabrics } });
   add('clothes', 'socks', 'Pairs of socks', cycle + 1, `one a day plus a spare`, { slot: { category: 'socks', ...fabrics } });
@@ -142,6 +151,10 @@ export function buildPackingList(trip, days) {
       clamp(Math.ceil(perCycle(w.layerDays) / 5), 1, 3),
       `${plural(w.layerDays, 'day')} with a cool daytime or chilly evening`,
       { role: 'layer', slot: { category: 'midlayer', warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'light', 'warm'], materials: w.coldDays ? ['wool', 'fleece'] : [] } });
+  }
+  if (is('safari') && w.layerDays === 0) {
+    add('layers', 'safari-layer', 'Fleece or warm layer', 1, 'dawn and dusk game drives are cold in an open vehicle',
+      { slot: { category: 'midlayer', warmth: ['mid', 'warm', 'light'] } });
   }
   const thermalDays = Math.max(w.bands.freezing, act.ski || 0);
   if (thermalDays > 0) {
@@ -177,8 +190,8 @@ export function buildPackingList(trip, days) {
     add('shoes', 'shoes-snow', 'Insulated waterproof boots', 1, `snow likely on ${plural(w.snowy, 'day')}`,
       { slot: { category: 'shoes', kinds: ['boots', 'hikingboots'], warmth: ['warm'], prefer: ['waterproof'] } });
   }
-  if (w.bands.hot > 0 || trip.type === 'beach') {
-    add('shoes', 'shoes-sandals', 'Sandals', 1, trip.type === 'beach' ? 'beach trip' : `${plural(w.bands.hot, 'hot day')}`,
+  if (w.bands.hot > 0 || is('beach')) {
+    add('shoes', 'shoes-sandals', 'Sandals', 1, is('beach') ? 'for the beach' : `${plural(w.bands.hot, 'hot day')}`,
       { slot: { category: 'shoes', kinds: ['sandals'], warmth: ['light'] } });
   }
   if (act.formal || act.business || act.nightlife) {
@@ -206,7 +219,27 @@ export function buildPackingList(trip, days) {
     add('activity', 'gym-kit', 'Workout sets (top, shorts, sports socks)', sets,
       washing ? `${plural(act.gym, 'session')}, washed between` : `${plural(act.gym, 'session')}, one set each`,
       { slot: { category: 'activewear' } });
-    add('activity', 'gym-shoes', 'Trainers', 1, 'for the gym or running', { slot: { category: 'shoes', kinds: ['trainers'], tags: ['active'] } });
+  }
+  if (act.sport) {
+    const sets = perCycle(Math.min(act.sport, n));
+    add('activity', 'sport-kit', 'Sports kit sets (top, shorts, sports socks)', sets,
+      washing ? `${plural(act.sport, 'session')} of sport, washed between` : `${plural(act.sport, 'session')} of sport, one set each`,
+      { slot: { category: 'activewear' } });
+    add('activity', 'sport-gear', 'Racket, ball or other gear', 1, 'unless you are hiring it there');
+  }
+  if (act.gym || act.sport) {
+    add('activity', 'gym-shoes', act.sport ? 'Sports shoes or trainers' : 'Trainers', 1,
+      act.sport ? (act.gym ? 'for sport and the gym' : 'for the court or pitch') : 'for the gym or running',
+      { slot: { category: 'shoes', kinds: ['trainers'], tags: ['active'] } });
+  }
+  if (act.golf) {
+    const rounds = perCycle(Math.min(act.golf, n));
+    add('activity', 'golf-tops', 'Polo shirts for golf', rounds, `${plural(act.golf, 'round')}; most courses ask for a collar`,
+      { slot: { category: 'top', kinds: ['polo'], warmth: ['light', 'mid'] } });
+    add('activity', 'golf-bottoms', 'Golf trousers or tailored shorts', rounds > 2 ? 2 : 1, 'jeans are not allowed on most courses',
+      { slot: { category: 'bottom', kinds: ['trousers', 'shorts'], avoid: ['denim'] } });
+    add('activity', 'golf-shoes', 'Golf shoes', 1, 'or trainers, if the course allows them');
+    add('activity', 'golf-kit', 'Golf glove, balls and cap', 1, 'clubs can usually be hired at the course');
   }
   if (act.hiking) {
     const hikes = perCycle(Math.min(act.hiking, n));
@@ -218,7 +251,7 @@ export function buildPackingList(trip, days) {
       { slot: { category: 'shoes', kinds: ['hikingboots', 'trainers'], tags: ['active'], prefer: ['waterproof'] } });
     add('activity', 'hike-pack', 'Daypack and water bottle', 1, 'for carrying layers, water and food');
   }
-  const swimDays = act.swim || (trip.type === 'beach' ? n : 0);
+  const swimDays = act.swim || (is('beach') ? n : 0);
   if (swimDays) {
     add('activity', 'swimwear', 'Swimwear', swimDays > 2 ? 2 : 1, swimDays > 2 ? 'one to wear while the other dries' : `${plural(swimDays, 'day')} of swimming`,
       { slot: { category: 'swimwear' } });
@@ -232,7 +265,7 @@ export function buildPackingList(trip, days) {
 
   // ---- Accessories
   if (w.coldDays > 0) add('accessories', 'cold-kit', 'Warm hat, gloves and scarf', 1, `${plural(w.coldDays, 'cold day')}`);
-  if (w.rainy > 0 && ['city', 'business', 'family'].includes(trip.type)) {
+  if (w.rainy > 0 && (is('city', 'business', 'family') || !kinds.size)) {
     add('accessories', 'umbrella', 'Compact umbrella', 1, `rain likely on ${plural(w.rainy, 'day')}`);
   }
   const highUp = (trip.elevation ?? 0) >= T.highAltitudeM;
@@ -240,14 +273,17 @@ export function buildPackingList(trip, days) {
     add('accessories', 'sun-kit', 'Sunglasses and sunscreen', 1,
       act.ski ? 'snow glare is strong' : highUp && !w.sunny ? 'sun is stronger at altitude' : `strong sun on ${plural(w.sunny, 'day')}`);
   }
-  if (w.bands.hot > 0 || (w.sunny > 0 && ['beach', 'outdoors'].includes(trip.type))) {
-    add('accessories', 'sun-hat', 'Sun hat', 1, 'long stretches in direct sun');
+  if (is('safari') || w.bands.hot > 0 || (w.sunny > 0 && is('beach', 'outdoors'))) {
+    add('accessories', 'sun-hat', 'Sun hat', 1, is('safari') ? 'open safari vehicles give little shade' : 'long stretches in direct sun');
   }
-  if (trip.type === 'city' || trip.type === 'family') add('accessories', 'day-bag', 'Day bag', 1, 'for days out');
-  if (trip.type === 'beach') add('accessories', 'beach-bag', 'Beach bag', 1, 'for towel, water and sunscreen');
-  if (trip.type === 'outdoors') {
-    if (!act.hiking) add('accessories', 'daypack', 'Daypack and water bottle', 1, 'for days outside');
-    if (w.bands.hot + w.bands.warm > 0) add('accessories', 'repellent', 'Insect repellent', 1, 'warm weather outdoors');
+  if (is('city', 'family') || !kinds.size) add('accessories', 'day-bag', 'Day bag', 1, 'for days out');
+  if (is('beach')) add('accessories', 'beach-bag', 'Beach bag', 1, 'for towel, water and sunscreen');
+  if (is('outdoors', 'safari') && !act.hiking) add('accessories', 'daypack', 'Daypack and water bottle', 1, is('safari') ? 'for game drives and days outside' : 'for days outside');
+  if (is('safari')) {
+    add('accessories', 'repellent', 'Insect repellent', 1, 'mosquitoes are most active at dawn and dusk');
+    add('accessories', 'binoculars', 'Binoculars', 1, 'for spotting wildlife at a distance');
+  } else if (is('outdoors') && w.bands.hot + w.bands.warm > 0) {
+    add('accessories', 'repellent', 'Insect repellent', 1, 'warm weather outdoors');
   }
 
   // ---- Laundry kit
@@ -268,7 +304,7 @@ export function buildPackingList(trip, days) {
     add('essentials', 'passport', 'Passport and travel documents', 1, 'travelling abroad');
     add('essentials', 'adapter', 'Travel plug adapter', 1, 'sockets may differ');
   }
-  if (trip.type === 'business' || act.business) add('essentials', 'laptop', 'Laptop and charger', 1, 'for work');
+  if (is('business') || act.business) add('essentials', 'laptop', 'Laptop and charger', 1, 'for work');
 
   // ---- Notes
   if (washing) {
@@ -278,6 +314,11 @@ export function buildPackingList(trip, days) {
     if (mode === 'service') notes.push('Check the hotel\'s turnaround time before relying on same-day service.');
   } else if (mode !== 'none') {
     notes.push('The trip is short enough that no wash is needed.');
+  }
+  if (is('safari')) {
+    notes.push('On safari, wear neutral colours such as beige, khaki, green and brown. Bright colours stand out, and dark blue and black attract tsetse flies.');
+    notes.push('Small planes to safari camps often allow only soft bags of about 15 kg. Check your operator\'s limit before you pack.');
+    notes.push('Check travel health advice for where you are going well before you leave: some safari regions call for vaccinations or malaria tablets.');
   }
   if (w.swing >= 12) notes.push('Days and nights differ a lot here, so dress in layers you can take off.');
   if (w.windy > 0 && coat) notes.push(`Strong wind on ${plural(w.windy, 'day')}: it will feel colder than the thermometer says.`);

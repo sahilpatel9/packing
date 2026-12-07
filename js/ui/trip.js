@@ -1,6 +1,7 @@
 // The trip form and the saved-trips screen.
 
-import { TRIP_TYPES, ACTIVITIES, LAUNDRY_MODES, REWEAR } from '../catalog.js';
+import { TRIP_TYPES, ACTIVITIES, LAUNDRY_MODES, REWEAR, tripKinds } from '../catalog.js';
+import { readTripText, describeFound } from '../describe.js';
 import { searchPlaces, fetchTripWeather, todayISO, daysBetween } from '../weather.js';
 import { state, currentTrip, upsertTrip, setTrips, notify } from '../state.js';
 import { uid } from '../store.js';
@@ -12,12 +13,15 @@ let picked = null;
 let matches = [];
 let searchSeq = 0;
 let searchTimer;
+let noteTimer;
+// What the description box last ticked, so editing the words only changes what the words set.
+let seen = { types: [], activities: {} };
 
 const chip = (name, type, value, label) =>
   `<label class="chip"><input type="${type}" name="${name}" value="${value}"><span>${esc(label)}</span></label>`;
 
 export function initTripForm() {
-  $('#type-chips').innerHTML = TRIP_TYPES.map((t) => chip('type', 'radio', t.id, t.label)).join('');
+  $('#type-chips').innerHTML = TRIP_TYPES.map((t) => chip('type', 'checkbox', t.id, t.label)).join('');
   $('#laundry-chips').innerHTML = LAUNDRY_MODES.map((m) => chip('laundry', 'radio', m.id, m.label)).join('');
   $('#rewear').innerHTML = REWEAR.map((r) => `<option value="${r.id}">${esc(r.label)}</option>`).join('');
   $('#activity-rows').innerHTML = ACTIVITIES.map((a) => `
@@ -43,6 +47,14 @@ export function initTripForm() {
     if (btn) setPicked(matches[Number(btn.dataset.i)]);
   });
   $('#place-change').addEventListener('click', () => { setPicked(null); input.focus(); });
+
+  // Typing a description ticks the kinds and activities it mentions, and updates the list after a pause.
+  $('#trip-note').addEventListener('input', () => {
+    applyNote();
+    syncForm();
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(onChange, 400);
+  });
 
   const form = $('#trip-form');
   form.addEventListener('change', onChange);
@@ -104,6 +116,34 @@ function setPicked(place) {
   if (!place) $('#place-input').value = '';
 }
 
+// Ticks or unticks only what changed in the description since it was last read:
+// anything ticked by hand stays as it is.
+function applyNote() {
+  const found = readTripText($('#trip-note').value);
+  for (const box of $$('input[name="type"]')) {
+    const now = found.types.includes(box.value);
+    if (seen.types.includes(box.value) !== now) box.checked = now;
+  }
+  for (const box of $$('[data-act]')) {
+    const id = box.dataset.act;
+    const now = found.activities[id] || 0;
+    if ((seen.activities[id] || 0) === now) continue;
+    box.checked = now > 0;
+    if (now) $(`[data-count="${id}"]`).value = now;
+  }
+  seen = found;
+  showFound();
+}
+
+function showFound() {
+  const el = $('#note-found');
+  const labels = describeFound(seen);
+  el.hidden = !$('#trip-note').value.trim();
+  el.textContent = labels.length
+    ? `Picked up: ${labels.join(', ')}.`
+    : 'No words the app knows yet. Tick what applies below; your words are kept as a note on the list.';
+}
+
 function tripDays() {
   const start = $('#start').value;
   const end = $('#end').value;
@@ -131,7 +171,8 @@ function readForm() {
     activities[box.dataset.act] = Math.min(n, Math.max(1, raw || 1));
   }
   return {
-    type: $('input[name="type"]:checked')?.value || 'city',
+    types: $$('input[name="type"]:checked').map((b) => b.value),
+    note: $('#trip-note').value.trim().slice(0, 300),
     international: $('#international').checked,
     activities,
     laundry: {
@@ -146,7 +187,11 @@ export function fillForm(trip) {
   setPicked(trip ? trip.place : null);
   $('#start').value = trip?.start || '';
   $('#end').value = trip?.end || '';
-  $(`input[name="type"][value="${trip?.type || 'city'}"]`).checked = true;
+  const kinds = tripKinds(trip);
+  for (const box of $$('input[name="type"]')) box.checked = kinds.includes(box.value);
+  $('#trip-note').value = trip?.note || '';
+  seen = readTripText(trip?.note);
+  showFound();
   $('#international').checked = Boolean(trip?.international);
   for (const box of $$('[data-act]')) {
     const count = trip?.activities?.[box.dataset.act];
