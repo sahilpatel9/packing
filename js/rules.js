@@ -88,7 +88,8 @@ export function buildPackingList(trip, days) {
     ? `washing every ${plural(trip.laundry.every, 'day')}, so ${plural(cycle, 'day')} of clothes covers it`
     : `${plural(n, 'day')} with no laundry`;
 
-  const sec = { clothes: [], layers: [], shoes: [], activity: [], accessories: [], laundry: [], essentials: [] };
+  // `hand` is the hand luggage; every other section goes in the suitcase.
+  const sec = { hand: [], clothes: [], layers: [], shoes: [], activity: [], accessories: [], laundry: [], essentials: [] };
   const add = (section, id, label, qty, why, extra = {}) => {
     if (qty > 0) sec[section].push({ id, label, qty, why, ...extra });
   };
@@ -269,12 +270,9 @@ export function buildPackingList(trip, days) {
     add('accessories', 'umbrella', 'Compact umbrella', 1, `rain likely on ${plural(w.rainy, 'day')}`);
   }
   const highUp = (trip.elevation ?? 0) >= T.highAltitudeM;
-  if (w.sunny > 0 || act.ski || highUp) {
-    add('accessories', 'sun-kit', 'Sunglasses and sunscreen', 1,
-      act.ski ? 'snow glare is strong' : highUp && !w.sunny ? 'sun is stronger at altitude' : `strong sun on ${plural(w.sunny, 'day')}`);
-  }
-  if (is('safari') || w.bands.hot > 0 || (w.sunny > 0 && is('beach', 'outdoors'))) {
-    add('accessories', 'sun-hat', 'Sun hat', 1, is('safari') ? 'open safari vehicles give little shade' : 'long stretches in direct sun');
+  // Sunglasses, sun cream and a cap travel in the hand luggage (below). A long sunny trip needs a big bottle too.
+  if (w.sunny >= 4 || is('beach')) {
+    add('accessories', 'sunscreen-full', 'Sunscreen, full size', 1, 'the travel size in your hand luggage will not last the trip');
   }
   if (is('city', 'family') || !kinds.size) add('accessories', 'day-bag', 'Day bag', 1, 'for days out');
   if (is('beach')) add('accessories', 'beach-bag', 'Beach bag', 1, 'for towel, water and sunscreen');
@@ -297,14 +295,28 @@ export function buildPackingList(trip, days) {
 
   // ---- Essentials
   add('essentials', 'toiletries', 'Toiletries bag', 1, 'the daily basics');
-  add('essentials', 'chargers', 'Phone charger and power bank', 1, 'for travel days');
-  add('essentials', 'meds', 'Medication and a few plasters', 1, 'enough for the whole trip');
-  add('essentials', 'wallet', 'Wallet and ID', 1, 'cards and identification');
-  if (trip.international) {
-    add('essentials', 'passport', 'Passport and travel documents', 1, 'travelling abroad');
-    add('essentials', 'adapter', 'Travel plug adapter', 1, 'sockets may differ');
+
+  // ---- Hand luggage: what stays with you on the journey, whatever happens to the suitcase.
+  const abroad = Boolean(trip.international);
+  const work = is('business') || Boolean(act.business);
+  if (abroad) add('hand', 'passport', 'Passport and travel documents', 1, 'travelling abroad');
+  else add('hand', 'photo-id', 'Photo ID and tickets', 1, 'for check-in and boarding');
+  add('hand', 'wallet', 'Wallet, cards and some cash', 1, abroad ? 'a little local currency helps on arrival' : 'keep money on you, not in the suitcase');
+  add('hand', 'chargers', 'Phone, charger and power bank', 1, 'power banks are not allowed in checked bags');
+  if (abroad) add('hand', 'adapter', 'Travel plug adapter', 1, 'sockets may differ');
+  add('hand', 'laptop', 'Laptop and charger', 1, work ? 'for work' : 'if you are taking it, keep it with you and never in a checked bag');
+  add('hand', 'headphones', 'Headphones', 1, 'for the journey');
+  add('hand', 'meds', 'Medication and a few plasters', 1, 'enough for the whole trip, kept with you in case a bag is delayed');
+  const sunWhy = act.ski ? 'snow glare is strong'
+    : w.sunny > 0 ? `strong sun on ${plural(w.sunny, 'day')}`
+      : highUp ? 'sun is stronger at altitude' : '';
+  add('hand', 'sunglasses', 'Sunglasses', 1, sunWhy || 'for bright days and the journey');
+  // Sun cream and a cap are left off only when the whole trip is cool with no strong sun.
+  if (sunWhy || w.bands.hot + w.bands.warm > 0 || is('beach', 'safari')) {
+    add('hand', 'sun-cream', 'Sun cream, travel size', 1, `${sunWhy || 'warm days outside'}; 100 ml or less to pass airport security`);
+    add('hand', 'sun-hat', 'Cap or sun hat', 1,
+      is('safari') ? 'open safari vehicles give little shade' : w.bands.hot > 0 ? 'long stretches in direct sun' : 'for sun on days out');
   }
-  if (is('business') || act.business) add('essentials', 'laptop', 'Laptop and charger', 1, 'for work');
 
   // ---- Notes
   if (washing) {
@@ -325,7 +337,7 @@ export function buildPackingList(trip, days) {
   if (highUp) notes.push('This place is at altitude: expect stronger sun and colder nights than the numbers suggest.');
   if (w.typicalDays > 0) notes.push(`${plural(w.typicalDays, 'day')} ${w.typicalDays === 1 ? 'is' : 'are'} too far ahead to forecast and use typical weather for those dates. Rebuild the list closer to departure.`);
 
-  const LABELS = { clothes: 'Clothes', layers: 'Layers and outerwear', shoes: 'Shoes', activity: 'Activity gear', accessories: 'Accessories', laundry: 'Laundry kit', essentials: 'Essentials' };
+  const LABELS = { hand: 'Hand luggage', clothes: 'Clothes', layers: 'Layers and outerwear', shoes: 'Shoes', activity: 'Activity gear', accessories: 'Accessories', laundry: 'Laundry kit', essentials: 'Essentials' };
   const sections = Object.keys(sec).filter((id) => sec[id].length).map((id) => ({ id, label: LABELS[id], items: sec[id] }));
   return { summary: w, cycle, washDays, sections, notes };
 }

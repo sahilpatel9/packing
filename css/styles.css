@@ -43,7 +43,7 @@ body {
   overflow-x: clip;
 }
 
-h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; }
+h1, h2, h3, h4 { margin: 0; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; }
 p { margin: 0; }
 ul { margin: 0; padding: 0; list-style: none; }
 a { color: var(--accent-deep); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
@@ -228,7 +228,19 @@ p.empty { padding-top: 12px; }
 
 .groups { columns: 2 300px; column-gap: 48px; }
 .group { break-inside: avoid; margin-bottom: 30px; }
-.group h3 { padding-bottom: 8px; border-bottom: 1px solid var(--rule-strong); color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: 0; }
+/* The two bags: hand luggage is a panel of its own above the suitcase. */
+.carry { margin: 4px 0 34px; padding: 18px 20px 6px; border: 1px solid var(--rule); border-radius: 18px; background: var(--surface); box-shadow: 0 1px 2px rgb(15 40 80 / 0.04), 0 14px 30px -22px rgb(15 60 130 / 0.3); }
+.carry-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.carry-head h3 { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
+.bag-count { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.bag-title { margin-bottom: 14px; }
+.carry .hint { margin: 2px 0 6px; }
+.carry ul { columns: 2 280px; column-gap: 48px; }
+.carry li { break-inside: avoid; }
+.carry .line label { grid-template-columns: auto minmax(0, 1fr); }
+.carry .qty { display: none; }
+
+.group h3, .group h4 { padding-bottom: 8px; border-bottom: 1px solid var(--rule-strong); color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: 0; }
 .line label, .rows li { display: grid; grid-template-columns: auto 2ch minmax(0, 1fr); align-items: start; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--rule); font-size: 16px; font-weight: 400; }
 .line label { cursor: pointer; }
 .line input { margin-top: 1px; border-radius: 50%; }

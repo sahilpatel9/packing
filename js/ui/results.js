@@ -91,6 +91,8 @@ function line(it, checked) {
   </li>`;
 }
 
+const bagCount = (items, trip) => `${items.filter((it) => trip.checked?.[it.id]).length} of ${items.length} packed`;
+
 const wearText = (p) => (p ? `${esc(p.name)}${p.wear > 1 ? ` <span class="again">wear ${p.wear}</span>` : ''}` : '');
 
 function rotationTable(plan, days, unit) {
@@ -126,6 +128,9 @@ export function renderResults() {
   const items = list.sections.flatMap((s) => s.items);
   const done = items.filter((it) => trip.checked?.[it.id]).length;
   const where = [trip.place.region, trip.place.country].filter(Boolean).join(', ');
+  // Two bags: the hand luggage is its own checklist, everything else is the suitcase.
+  const hand = list.sections.find((s) => s.id === 'hand');
+  const suitcase = list.sections.filter((s) => s.id !== 'hand');
 
   root.innerHTML = `
     <header class="trip-head">
@@ -143,9 +148,23 @@ export function renderResults() {
         <div class="tools"><span id="packed-count">${done} of ${items.length} packed</span>
         <button type="button" class="quiet" id="copy-list">Copy list</button></div>
       </div>
-      ${state.inventory.length ? '' : '<p class="hint">Add what you own under <a href="#clothes">My clothes</a> and this list will name the actual items, and warn you when you are short.</p>'}
-      <div class="groups">${list.sections.map((s) => `
-        <div class="group"><h3>${esc(s.label)}</h3><ul>${s.items.map((it) => line(it, trip.checked?.[it.id])).join('')}</ul></div>`).join('')}
+      ${hand ? `<div class="carry" data-bag>
+        <div class="carry-head">
+          <h3>Hand luggage</h3>
+          <span class="bag-count">${bagCount(hand.items, trip)}</span>
+        </div>
+        <p class="hint">Keep these with you on the journey, not in the suitcase.</p>
+        <ul>${hand.items.map((it) => line(it, trip.checked?.[it.id])).join('')}</ul>
+      </div>` : ''}
+      <div data-bag>
+        <div class="carry-head bag-title">
+          <h3>Suitcase</h3>
+          <span class="bag-count">${bagCount(suitcase.flatMap((s) => s.items), trip)}</span>
+        </div>
+        ${state.inventory.length ? '' : '<p class="hint">Add what you own under <a href="#clothes">My clothes</a> and this list will name the actual items, and warn you when you are short.</p>'}
+        <div class="groups">${suitcase.map((s) => `
+          <div class="group"><h4>${esc(s.label)}</h4><ul>${s.items.map((it) => line(it, trip.checked?.[it.id])).join('')}</ul></div>`).join('')}
+        </div>
       </div>
     </section>
 
@@ -160,7 +179,7 @@ function listAsText(trip) {
   const list = computeList(trip);
   const out = [`Packing list: ${tripTitle(trip)} (${fmtDate(trip.start)} to ${fmtDate(trip.end)})`];
   for (const s of list.sections) {
-    out.push('', s.label);
+    out.push('', s.id === 'hand' ? 'Hand luggage' : `Suitcase: ${s.label}`);
     for (const it of s.items) {
       const own = it.picks?.length ? ` (${it.picks.map((p) => (p.count > 1 ? `${p.name} x${p.count}` : p.name)).join(', ')})` : '';
       out.push(`[${trip.checked?.[it.id] ? 'x' : ' '}] ${it.qty} x ${it.label}${own}`);
@@ -181,6 +200,8 @@ export function initResults() {
     box.closest('.line').classList.toggle('done', box.checked);
     const total = root.querySelectorAll('input[data-item]').length;
     $('#packed-count').textContent = `${root.querySelectorAll('input[data-item]:checked').length} of ${total} packed`;
+    const bag = box.closest('[data-bag]');
+    if (bag) bag.querySelector('.bag-count').textContent = `${bag.querySelectorAll('input[data-item]:checked').length} of ${bag.querySelectorAll('input[data-item]').length} packed`;
     document.dispatchEvent(new CustomEvent('packed-changed'));
   });
   root.addEventListener('click', async (e) => {

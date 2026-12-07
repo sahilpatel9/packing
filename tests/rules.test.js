@@ -39,7 +39,7 @@ test('hot trip: shorts, sandals and sun kit, no coat or jumper', () => {
   const list = buildPackingList(trip({ type: 'beach' }), makeDays(7, { tMax: 32, tMin: 24, feelsMax: 34, feelsMin: 25, uv: 9 }));
   assert(qty(list, 'bottom-shorts') >= 1, 'shorts');
   assert(qty(list, 'bottom-trousers') >= 1, 'still one pair of trousers');
-  assert(findItem(list, 'shoes-sandals') && findItem(list, 'sun-kit') && findItem(list, 'sun-hat'));
+  assert(findItem(list, 'shoes-sandals') && findItem(list, 'sunglasses') && findItem(list, 'sun-cream') && findItem(list, 'sun-hat'));
   assert(findItem(list, 'swimwear'), 'beach trip implies swimwear');
   assert(!findItem(list, 'coat') && !findItem(list, 'midlayer') && !findItem(list, 'top-long'));
 });
@@ -122,4 +122,36 @@ test('tops and bottoms always cover the longest stretch between washes', () => {
       }
     }
   }
+});
+
+// ---- Hand luggage
+const hand = (list) => list.sections.find((s) => s.id === 'hand').items.map((it) => it.id);
+
+test('hand luggage: the basics are on every trip, in a section of their own', () => {
+  const list = buildPackingList(trip(), makeDays(4, { feelsMax: 10, feelsMin: 3, uv: 2 }));
+  equal(list.sections[0].id, 'hand');
+  for (const id of ['photo-id', 'wallet', 'chargers', 'laptop', 'headphones', 'meds', 'sunglasses']) assert(hand(list).includes(id), `expected ${id}`);
+  const elsewhere = list.sections.filter((s) => s.id !== 'hand').flatMap((s) => s.items).map((it) => it.id);
+  assert(!hand(list).some((id) => elsewhere.includes(id)), 'nothing is listed in both bags');
+});
+
+test('hand luggage: passport and adapter only when travelling abroad', () => {
+  const abroad = hand(buildPackingList(trip({ international: true }), makeDays(4)));
+  assert(abroad.includes('passport') && abroad.includes('adapter') && !abroad.includes('photo-id'));
+  const home = hand(buildPackingList(trip(), makeDays(4)));
+  assert(!home.includes('passport') && !home.includes('adapter') && home.includes('photo-id'));
+});
+
+test('hand luggage: sun cream and a cap unless the whole trip is cool and dull', () => {
+  const warm = hand(buildPackingList(trip(), makeDays(4, { feelsMax: 26, feelsMin: 16, uv: 7 })));
+  assert(warm.includes('sun-cream') && warm.includes('sun-hat'));
+  const cold = hand(buildPackingList(trip(), makeDays(4, { feelsMax: 6, feelsMin: 0, uv: 1 })));
+  assert(!cold.includes('sun-cream') && !cold.includes('sun-hat') && cold.includes('sunglasses'));
+  const ski = hand(buildPackingList(trip({ activities: { ski: 3 } }), makeDays(4, { feelsMax: -2, feelsMin: -9, uv: 2 })));
+  assert(ski.includes('sun-cream'), 'snow glare still needs sun cream');
+});
+
+test('hand luggage: a long sunny trip also gets a full-size sunscreen in the suitcase', () => {
+  const list = buildPackingList(trip({ types: ['beach'] }), makeDays(7, { feelsMax: 30, feelsMin: 22, uv: 9 }));
+  assert(findItem(list, 'sunscreen-full') && hand(list).includes('sun-cream'));
 });
