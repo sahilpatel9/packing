@@ -155,6 +155,13 @@ export const REWEAR = [
   { id: 'high', label: 'Happy to re-wear a lot' },
 ];
 
+// How tight the list is. Light removes spares and wears things once more; extra choice adds spares.
+export const PACK_STYLES = [
+  { id: 'lean', label: 'Pack light', help: 'The minimum that works: no spares, and tops and bottoms are each worn once more than usual.' },
+  { id: 'balanced', label: 'Balanced', help: 'Enough for every day, plus one spare set of underwear and socks.' },
+  { id: 'choice', label: 'Extra choice', help: 'Spare tops, an extra pair of bottoms and an extra layer, so you can decide what to wear on the day.' },
+];
+
 // Bands are judged on the day's feels-like high, in °C.
 export const BANDS = [
   { id: 'hot', min: 28, label: 'Hot' },

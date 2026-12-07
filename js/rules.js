@@ -80,6 +80,12 @@ export function buildPackingList(trip, days) {
   // A trip can be several kinds at once (beach and safari), or none.
   const kinds = new Set(tripKinds(trip));
   const is = (...ids) => ids.some((id) => kinds.has(id));
+  // How tight the list is: 'lean' drops spares and wears things once more, 'choice' adds spares.
+  const style = ['lean', 'choice'].includes(trip.style) ? trip.style : 'balanced';
+  const lean = style === 'lean';
+  const choice = style === 'choice';
+  // Extra choice: about one spare for every three, and never fewer than one.
+  const spare = (qty) => (choice && qty > 0 ? Math.max(1, Math.round(qty / 3)) : 0);
   const { cycle, washDays } = laundryPlan(n, trip.laundry);
   const washing = washDays.length > 0;
   // How many of `count` trip days fall inside one stretch between washes.
@@ -89,7 +95,7 @@ export function buildPackingList(trip, days) {
     : `${plural(n, 'day')} with no laundry`;
 
   // `hand` is the hand luggage; every other section goes in the suitcase.
-  const sec = { hand: [], clothes: [], layers: [], shoes: [], activity: [], accessories: [], laundry: [], essentials: [] };
+  const sec = { hand: [], clothes: [], layers: [], shoes: [], activity: [], accessories: [], toiletries: [], laundry: [] };
   const add = (section, id, label, qty, why, extra = {}) => {
     if (qty > 0) sec[section].push({ id, label, qty, why, ...extra });
   };
@@ -110,13 +116,20 @@ export function buildPackingList(trip, days) {
   const shortShare = (w.bands.hot + w.bands.warm + w.bands.mild * 0.5) / n;
   const shortDays = Math.round(casualDays * shortShare);
   const longDays = casualDays - shortDays;
-  const shortWears = TOP_WEARS.short[rewear];
-  const longWears = TOP_WEARS.long[rewear];
-  add('clothes', 'top-short', 'T-shirts or short-sleeve tops', Math.ceil(shortDays / shortWears),
-    `${plural(w.bands.hot + w.bands.warm + w.bands.mild, 'mild-to-hot day')}; ${cycleWhy}`,
+  let shortWears = TOP_WEARS.short[rewear];
+  let longWears = TOP_WEARS.long[rewear];
+  if (lean) {
+    longWears += 1;
+    if (w.band !== 'hot') shortWears += 1; // a T-shirt is still one day's wear in real heat
+  }
+  const shortBase = Math.ceil(shortDays / shortWears);
+  const longBase = Math.ceil(longDays / longWears);
+  const topWhy = (wears, spares) => (lean && wears > 1 ? `; packing light, so each is worn ${wears} times` : spares ? `; includes ${plural(spares, 'spare')} for choice` : '');
+  add('clothes', 'top-short', 'T-shirts or short-sleeve tops', shortBase + spare(shortBase),
+    `${plural(w.bands.hot + w.bands.warm + w.bands.mild, 'mild-to-hot day')}; ${cycleWhy}${topWhy(shortWears, spare(shortBase))}`,
     { role: 'top', kind: 'short', wears: shortWears, slot: { category: 'top', kinds: ['tshirt', 'polo', 'tank', 'shirt'], warmth: ['light', 'mid'], ...fabrics, ...look } });
-  add('clothes', 'top-long', 'Long-sleeve tops', Math.ceil(longDays / longWears),
-    `${plural(w.bands.mild + w.bands.cool + w.coldDays, 'mild-to-cold day')}; ${cycleWhy}`,
+  add('clothes', 'top-long', 'Long-sleeve tops', longBase + spare(longBase),
+    `${plural(w.bands.mild + w.bands.cool + w.coldDays, 'mild-to-cold day')}; ${cycleWhy}${topWhy(longWears, spare(longBase))}`,
     { role: 'top', kind: 'long', wears: longWears, slot: { category: 'top', kinds: ['longsleeve', 'shirt'], warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'warm', 'light'], ...fabrics, ...look } });
   if (is('safari') && longDays === 0) {
     add('clothes', 'safari-shirt', 'Light long-sleeve shirt', 1, 'keeps sun and insects off on game drives',
@@ -126,8 +139,11 @@ export function buildPackingList(trip, days) {
   // ---- Bottoms
   let bottomWears = BOTTOM_WEARS[rewear];
   if (w.band === 'hot') bottomWears = Math.max(1, bottomWears - 1);
+  if (lean) bottomWears += 1;
   let bottoms = Math.ceil(cycle / bottomWears);
-  if (n >= 3) bottoms = Math.max(bottoms, 2);
+  // A second pair in case one gets wet or dirty: from three days normally, five when packing light.
+  if (n >= (lean ? 5 : 3)) bottoms = Math.max(bottoms, 2);
+  if (choice) bottoms += 1;
   const shortsShare = (w.bands.hot + w.bands.warm * 0.5) / n;
   let shorts = Math.round(bottoms * shortsShare);
   if (bottoms >= 2) {
@@ -139,18 +155,20 @@ export function buildPackingList(trip, days) {
   add('clothes', 'bottom-shorts', 'Shorts', shorts, `${plural(w.bands.hot + w.bands.warm, 'warm or hot day')}`,
     { role: 'bottom', kind: 'shorts', wears: bottomWears, slot: { category: 'bottom', kinds: ['shorts', 'skirt'], warmth: ['light'], ...fabrics, ...look } });
   add('clothes', 'bottom-trousers', w.coldDays ? 'Warm trousers' : 'Trousers or jeans', bottoms - shorts,
-    `each pair is good for about ${plural(bottomWears, 'wear')}`,
+    `each pair is good for about ${plural(bottomWears, 'wear')}${choice ? '; includes a spare pair for choice' : ''}`,
     { role: 'bottom', kind: 'trousers', wears: bottomWears, slot: { category: 'bottom', kinds: ['jeans', 'trousers', 'leggings'], warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'light', 'warm'], ...fabrics, ...look } });
 
-  add('clothes', 'underwear', 'Underwear', cycle + 1, `one a day plus a spare; ${cycleWhy}`, { slot: { category: 'underwear', ...fabrics } });
-  add('clothes', 'socks', 'Pairs of socks', cycle + 1, `one a day plus a spare`, { slot: { category: 'socks', ...fabrics } });
-  add('clothes', 'sleepwear', 'Sleepwear', Math.ceil(cycle / 4), 'one set lasts about four nights', { slot: { category: 'sleepwear' } });
+  const spares = lean ? 0 : choice ? 2 : 1;
+  const sparesWhy = ['one a day, no spares', 'one a day plus a spare', 'one a day plus two spares'][spares];
+  add('clothes', 'underwear', 'Underwear', cycle + spares, `${sparesWhy}; ${cycleWhy}`, { slot: { category: 'underwear', ...fabrics } });
+  add('clothes', 'socks', 'Pairs of socks', cycle + spares, sparesWhy, { slot: { category: 'socks', ...fabrics } });
+  add('clothes', 'sleepwear', 'Sleepwear', lean ? 1 : Math.ceil(cycle / 4), lean ? 'one set for the trip' : 'one set lasts about four nights', { slot: { category: 'sleepwear' } });
 
   // ---- Layers and outerwear
   if (w.layerDays > 0) {
     add('layers', 'midlayer', w.coldDays ? 'Warm jumper or fleece' : 'Light jumper or overshirt',
-      clamp(Math.ceil(perCycle(w.layerDays) / 5), 1, 3),
-      `${plural(w.layerDays, 'day')} with a cool daytime or chilly evening`,
+      lean ? 1 : clamp(Math.ceil(perCycle(w.layerDays) / 5), 1, 3) + (choice ? 1 : 0),
+      `${plural(w.layerDays, 'day')} with a cool daytime or chilly evening${choice ? '; includes a spare for choice' : ''}`,
       { role: 'layer', slot: { category: 'midlayer', warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'light', 'warm'], materials: w.coldDays ? ['wool', 'fleece'] : [] } });
   }
   if (is('safari') && w.layerDays === 0) {
@@ -293,8 +311,21 @@ export function buildPackingList(trip, days) {
     add('laundry', 'clothesline', 'Travel clothesline and sink stopper', 1, 'for drying overnight');
   }
 
-  // ---- Essentials
-  add('essentials', 'toiletries', 'Toiletries bag', 1, 'the daily basics');
+  // ---- Toiletries
+  const basics = 'the daily basics';
+  add('toiletries', 'toothbrush', 'Toothbrush and toothpaste', 1, basics);
+  add('toiletries', 'deodorant', 'Deodorant', 1, w.bands.hot > 0 ? `${plural(w.bands.hot, 'hot day')}` : basics);
+  add('toiletries', 'perfume', 'Perfume or aftershave', 1, 'a travel-size bottle is easier to pack');
+  add('toiletries', 'wash', 'Shower gel and shampoo', 1, 'travel sizes; leave them out if where you are staying provides them');
+  add('toiletries', 'skincare', 'Face wash and moisturiser', 1, w.coldDays > 0 ? 'cold air dries skin out' : basics);
+  add('toiletries', 'shave', 'Razor and shaving kit', 1, `${plural(n, 'day')} away`);
+  add('toiletries', 'hair', 'Comb or brush and hair product', 1, basics);
+  if (w.coldDays > 0 || w.sunny > 0 || act.ski) {
+    add('toiletries', 'lip-balm', 'Lip balm', 1, w.coldDays > 0 || act.ski ? 'cold, dry air' : 'strong sun');
+  }
+  if (is('beach') || (w.bands.hot > 0 && w.sunny >= 3)) add('toiletries', 'after-sun', 'After-sun lotion', 1, 'long days in strong sun');
+  if (n >= 7) add('toiletries', 'nail-clippers', 'Nail clippers', 1, `${plural(n, 'day')} away`);
+  add('toiletries', 'toiletries-bag', 'Toiletries bag', 1, 'bottles over 100 ml travel in the suitcase, not the hand luggage');
 
   // ---- Hand luggage: what stays with you on the journey, whatever happens to the suitcase.
   const abroad = Boolean(trip.international);
@@ -337,7 +368,22 @@ export function buildPackingList(trip, days) {
   if (highUp) notes.push('This place is at altitude: expect stronger sun and colder nights than the numbers suggest.');
   if (w.typicalDays > 0) notes.push(`${plural(w.typicalDays, 'day')} ${w.typicalDays === 1 ? 'is' : 'are'} too far ahead to forecast and use typical weather for those dates. Rebuild the list closer to departure.`);
 
-  const LABELS = { hand: 'Hand luggage', clothes: 'Clothes', layers: 'Layers and outerwear', shoes: 'Shoes', activity: 'Activity gear', accessories: 'Accessories', laundry: 'Laundry kit', essentials: 'Essentials' };
+  // ---- How the clothing numbers were reached, in plain words, for this trip.
+  const times = (k) => (k === 1 ? 'once' : k === 2 ? 'twice' : `${k} times`);
+  const explain = [
+    washing
+      ? `Washing every ${plural(trip.laundry.every, 'day')} means you only need clothes for the longest stretch between washes: ${plural(cycle, 'day')}, not all ${n}.`
+      : `With no laundry, you need clothes for all ${plural(n, 'day')}.`,
+    `Tops: one for each of those days${biz ? `, less the ${plural(biz, 'meeting day')} covered by smart shirts` : ''}. The weather splits them: ${shortDays} in short sleeves, ${longDays} in long. A short-sleeve top is worn ${times(shortWears)} and a long-sleeve top ${times(longWears)}, from your re-wearing choice.`,
+    `Bottoms: each pair is worn about ${times(bottomWears)}${w.band === 'hot' ? ' (one fewer than usual, because it is hot)' : ''}, with a second pair on trips of ${lean ? 'five' : 'three'} days or more. Shorts take the share of hot and warm days, and one pair of trousers always stays in.`,
+    `Underwear and socks: ${sparesWhy}. Sleepwear: ${lean ? 'one set' : 'one set for every four nights'}.`,
+    `Layers: one jumper for about every five cool days${lean ? ', kept to one when packing light' : ''}. Coats and shoes are one of each kind the weather and your plans call for.`,
+    { lean: 'Pack light: no spares, and tops and bottoms are each worn once more than usual (T-shirts excepted when it is hot).',
+      balanced: 'Balanced: no extra spares beyond one set of underwear and socks.',
+      choice: 'Extra choice: about one spare top for every three, plus an extra pair of bottoms, an extra layer and a second spare set of underwear and socks.' }[style],
+  ];
+
+  const LABELS = { hand: 'Hand luggage', clothes: 'Clothes', layers: 'Layers and outerwear', shoes: 'Shoes', activity: 'Activity gear', accessories: 'Accessories', toiletries: 'Toiletries', laundry: 'Laundry kit' };
   const sections = Object.keys(sec).filter((id) => sec[id].length).map((id) => ({ id, label: LABELS[id], items: sec[id] }));
-  return { summary: w, cycle, washDays, sections, notes };
+  return { summary: w, cycle, washDays, style, sections, notes, explain };
 }

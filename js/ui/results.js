@@ -162,6 +162,10 @@ export function renderResults() {
           <span class="bag-count">${bagCount(suitcase.flatMap((s) => s.items), trip)}</span>
         </div>
         ${state.inventory.length ? '' : '<p class="hint">Add what you own under <a href="#clothes">My clothes</a> and this list will name the actual items, and warn you when you are short.</p>'}
+        <details class="explain">
+          <summary>How the clothing numbers are worked out</summary>
+          <ul>${list.explain.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>
+        </details>
         <div class="groups">${suitcase.map((s) => `
           <div class="group"><h4>${esc(s.label)}</h4><ul>${s.items.map((it) => line(it, trip.checked?.[it.id])).join('')}</ul></div>`).join('')}
         </div>

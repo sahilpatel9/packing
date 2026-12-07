@@ -1,6 +1,6 @@
 // The trip form and the saved-trips screen.
 
-import { TRIP_TYPES, ACTIVITIES, LAUNDRY_MODES, REWEAR, tripKinds } from '../catalog.js';
+import { TRIP_TYPES, ACTIVITIES, LAUNDRY_MODES, REWEAR, PACK_STYLES, tripKinds } from '../catalog.js';
 import { readTripText, describeFound } from '../describe.js';
 import { searchPlaces, fetchTripWeather, todayISO, daysBetween } from '../weather.js';
 import { state, currentTrip, upsertTrip, setTrips, notify } from '../state.js';
@@ -23,6 +23,7 @@ const chip = (name, type, value, label) =>
 export function initTripForm() {
   $('#type-chips').innerHTML = TRIP_TYPES.map((t) => chip('type', 'checkbox', t.id, t.label)).join('');
   $('#laundry-chips').innerHTML = LAUNDRY_MODES.map((m) => chip('laundry', 'radio', m.id, m.label)).join('');
+  $('#style-chips').innerHTML = PACK_STYLES.map((s) => chip('style', 'radio', s.id, s.label)).join('');
   $('#rewear').innerHTML = REWEAR.map((r) => `<option value="${r.id}">${esc(r.label)}</option>`).join('');
   $('#activity-rows').innerHTML = ACTIVITIES.map((a) => `
     <li>
@@ -159,6 +160,7 @@ function syncForm() {
   for (const box of $$('[data-act]')) box.closest('li').querySelector('.count').hidden = !box.checked;
   const mode = $('input[name="laundry"]:checked')?.value || 'none';
   $('#every-row').hidden = mode === 'none';
+  $('#style-help').textContent = PACK_STYLES.find((s) => s.id === $('input[name="style"]:checked')?.value)?.help || '';
   $('#new-trip').hidden = !currentTrip();
 }
 
@@ -180,6 +182,7 @@ function readForm() {
       every: Math.min(14, Math.max(1, parseInt($('#every').value, 10) || 3)),
     },
     rewear: $('#rewear').value,
+    style: $('input[name="style"]:checked')?.value || 'balanced',
   };
 }
 
@@ -201,6 +204,8 @@ export function fillForm(trip) {
   $(`input[name="laundry"][value="${trip?.laundry?.mode || 'none'}"]`).checked = true;
   $('#every').value = trip?.laundry?.every || 3;
   $('#rewear').value = trip?.rewear || 'normal';
+  const style = PACK_STYLES.some((s) => s.id === trip?.style) ? trip.style : 'balanced';
+  $(`input[name="style"][value="${style}"]`).checked = true;
   showError('');
   syncForm();
 }

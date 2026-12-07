@@ -240,6 +240,10 @@ p.empty { padding-top: 12px; }
 .carry .line label { grid-template-columns: auto minmax(0, 1fr); }
 .carry .qty { display: none; }
 
+.explain { margin: -4px 0 22px; font-size: 14.5px; }
+.explain summary { width: fit-content; color: var(--accent-deep); font-weight: 550; cursor: pointer; }
+.explain ul { display: grid; gap: 8px; max-width: 74ch; margin-top: 10px; padding: 14px 18px 14px 34px; border-radius: 14px; background: var(--tint); list-style: disc; }
+
 .group h3, .group h4 { padding-bottom: 8px; border-bottom: 1px solid var(--rule-strong); color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: 0; }
 .line label, .rows li { display: grid; grid-template-columns: auto 2ch minmax(0, 1fr); align-items: start; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--rule); font-size: 16px; font-weight: 400; }
 .line label { cursor: pointer; }
