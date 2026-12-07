@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packing</title>
+<meta name="theme-color" content="#ffd23f">
+<meta name="apple-mobile-web-app-title" content="Packing">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="#plan">Packing</a>
+  <nav aria-label="Sections">
+    <a href="#plan" data-nav="plan">Plan a trip</a>
+    <a href="#clothes" data-nav="clothes">My clothes</a>
+    <a href="#trips" data-nav="trips">Saved trips</a>
+  </nav>
+  <div class="units" role="group" aria-label="Temperature unit">
+    <button type="button" data-unit="C">°C</button>
+    <button type="button" data-unit="F">°F</button>
+  </div>
+</header>
+
+<main>
+  <!-- Plan a trip -->
+  <section id="view-plan" class="plan">
+    <form id="trip-form" class="ticket" novalidate>
+      <h1>Where are you going?</h1>
+
+      <div class="field" id="place-field">
+        <label for="place-input">Destination</label>
+        <input id="place-input" type="search" autocomplete="off" placeholder="City or town" aria-describedby="place-help">
+        <p class="picked" id="place-picked" hidden><span id="place-name"></span> <button type="button" class="link" id="place-change">Change</button></p>
+        <ul class="matches" id="place-matches" hidden></ul>
+        <p class="help" id="place-help">Type a place and pick it from the list.</p>
+      </div>
+
+      <div class="field two">
+        <div>
+          <label for="start">Leave</label>
+          <input id="start" type="date" required>
+        </div>
+        <div>
+          <label for="end">Return</label>
+          <input id="end" type="date" required>
+        </div>
+        <p class="help" id="length-help"></p>
+      </div>
+
+      <fieldset class="field">
+        <legend>Kind of trip</legend>
+        <div class="chips" id="type-chips"></div>
+        <label class="check"><input type="checkbox" id="international"> Travelling abroad</label>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>What you will do</legend>
+        <ul class="activities" id="activity-rows"></ul>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Laundry on the trip</legend>
+        <div class="chips" id="laundry-chips"></div>
+        <label class="inline" id="every-row" hidden>Wash every <input id="every" type="number" min="1" max="14" value="3" inputmode="numeric"> days</label>
+      </fieldset>
+
+      <div class="field">
+        <label for="rewear">Re-wearing clothes</label>
+        <select id="rewear"></select>
+      </div>
+
+      <p class="error" id="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit" class="primary" id="build">Build packing list</button>
+        <button type="button" class="link" id="new-trip" hidden>Start a new trip</button>
+      </div>
+    </form>
+
+    <div id="results" class="results" aria-live="polite"></div>
+  </section>
+
+  <!-- My clothes -->
+  <section id="view-clothes" class="plan" hidden>
+    <form id="item-form" class="ticket" novalidate>
+      <h1 id="item-form-title">Add clothes</h1>
+      <div class="field">
+        <label for="item-name">What is it?</label>
+        <input id="item-name" type="text" maxlength="80" placeholder="Navy merino jumper" required>
+      </div>
+      <div class="field two">
+        <div>
+          <label for="item-category">Type</label>
+          <select id="item-category"></select>
+        </div>
+        <div>
+          <label for="item-warmth">Warmth</label>
+          <select id="item-warmth"></select>
+        </div>
+      </div>
+      <fieldset class="field">
+        <legend>Good for</legend>
+        <div class="chips" id="item-tags"></div>
+      </fieldset>
+      <div class="field">
+        <label class="inline" for="item-qty">How many you own <input id="item-qty" type="number" min="1" max="99" value="1" inputmode="numeric"></label>
+      </div>
+      <p class="error" id="item-error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit" class="primary" id="item-save">Add to my clothes</button>
+        <button type="button" class="link" id="item-cancel" hidden>Cancel</button>
+      </div>
+    </form>
+
+    <div class="results">
+      <div class="head-row">
+        <h2 id="clothes-count">My clothes</h2>
+        <div class="tools">
+          <button type="button" class="quiet" id="backup-download">Download backup</button>
+          <button type="button" class="quiet" id="backup-restore">Restore from backup</button>
+          <input type="file" id="backup-file" accept="application/json,.json" hidden>
+        </div>
+      </div>
+      <div id="clothes-list"></div>
+    </div>
+  </section>
+
+  <!-- Saved trips -->
+  <section id="view-trips" class="solo" hidden>
+    <h1>Saved trips</h1>
+    <div id="trips-list"></div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+// The trip form and the saved-trips screen.
+
+import { TRIP_TYPES, ACTIVITIES, LAUNDRY_MODES, REWEAR } from '../catalog.js';
+import { searchPlaces, fetchTripWeather, todayISO, daysBetween } from '../weather.js';
+import { state, currentTrip, upsertTrip, setTrips, notify } from '../state.js';
+import { uid } from '../store.js';
+import { $, $$, esc, plural, fmtDate, tripTitle, placeLine, toast } from './dom.js';
+import { packedCount } from './results.js';
+
+const MAX_DAYS = 45;
+let picked = null;
+let matches = [];
+let searchSeq = 0;
+let searchTimer;
+
+const chip = (name, type, value, label) =>
+  `<label class="chip"><input type="${type}" name="${name}" value="${value}"><span>${esc(label)}</span></label>`;
+
+export function initTripForm() {
+  $('#type-chips').innerHTML = TRIP_TYPES.map((t) => chip('type', 'radio', t.id, t.label)).join('');
+  $('#laundry-chips').innerHTML = LAUNDRY_MODES.map((m) => chip('laundry', 'radio', m.id, m.label)).join('');
+  $('#rewear').innerHTML = REWEAR.map((r) => `<option value="${r.id}">${esc(r.label)}</option>`).join('');
+  $('#activity-rows').innerHTML = ACTIVITIES.map((a) => `
+    <li>
+      <label class="check"><input type="checkbox" data-act="${a.id}"> ${esc(a.label)}</label>
+      <label class="count" hidden><input type="number" min="1" max="${MAX_DAYS}" value="1" inputmode="numeric" data-count="${a.id}" aria-label="${esc(a.label)}: number of ${a.unit}"> ${a.unit}</label>
+    </li>`).join('');
+
+  fillForm(null);
+
+  const input = $('#place-input');
+  input.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    const q = input.value.trim();
+    if (q.length < 2) return showMatches(null);
+    searchTimer = setTimeout(() => runSearch(q), 300);
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); if (matches.length) setPicked(matches[0]); }
+  });
+  $('#place-matches').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-i]');
+    if (btn) setPicked(matches[Number(btn.dataset.i)]);
+  });
+  $('#place-change').addEventListener('click', () => { setPicked(null); input.focus(); });
+
+  const form = $('#trip-form');
+  form.addEventListener('change', onChange);
+  form.addEventListener('submit', onSubmit);
+  $('#new-trip').addEventListener('click', () => {
+    state.currentId = null;
+    fillForm(null);
+    notify();
+    $('#place-input').focus();
+  });
+
+  $('#trips-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-id]');
+    if (!btn) return;
+    const trip = state.trips.find((t) => t.id === btn.dataset.id);
+    if (!trip) return;
+    if (btn.dataset.do === 'open') {
+      state.currentId = trip.id;
+      fillForm(trip);
+      location.hash = '#plan';
+      notify();
+    } else {
+      const before = state.trips;
+      setTrips(before.filter((t) => t.id !== trip.id));
+      toast(`Deleted "${tripTitle(trip)}".`, () => setTrips(before));
+    }
+  });
+}
+
+async function runSearch(q) {
+  const seq = ++searchSeq;
+  try {
+    const found = await searchPlaces(q);
+    if (seq !== searchSeq) return; // a newer search has started
+    matches = found;
+    showMatches(found.length ? found : 'No place found with that name. Check the spelling or try a nearby city.');
+  } catch (err) {
+    if (seq === searchSeq) showMatches(err.message);
+  }
+}
+
+function showMatches(result) {
+  const list = $('#place-matches');
+  if (!result) { list.hidden = true; list.innerHTML = ''; matches = []; return; }
+  list.hidden = false;
+  list.innerHTML = typeof result === 'string'
+    ? `<li class="none">${esc(result)}</li>`
+    : result.map((p, i) => `<li><button type="button" data-i="${i}"><strong>${esc(p.name)}</strong> <span>${esc([p.region, p.country].filter(Boolean).join(', '))}</span></button></li>`).join('');
+}
+
+function setPicked(place) {
+  picked = place;
+  searchSeq++;
+  showMatches(null);
+  $('#place-input').hidden = Boolean(place);
+  $('#place-help').hidden = Boolean(place);
+  $('#place-picked').hidden = !place;
+  $('#place-name').textContent = place ? placeLine(place) : '';
+  if (!place) $('#place-input').value = '';
+}
+
+function tripDays() {
+  const start = $('#start').value;
+  const end = $('#end').value;
+  return start && end ? daysBetween(start, end) + 1 : null;
+}
+
+function syncForm() {
+  const today = todayISO();
+  $('#start').min = today;
+  $('#end').min = $('#start').value || today;
+  const n = tripDays();
+  $('#length-help').textContent = n == null ? '' : n < 1 ? 'The return date is before the leave date.' : plural(n, 'day');
+  for (const box of $$('[data-act]')) box.closest('li').querySelector('.count').hidden = !box.checked;
+  const mode = $('input[name="laundry"]:checked')?.value || 'none';
+  $('#every-row').hidden = mode === 'none';
+  $('#new-trip').hidden = !currentTrip();
+}
+
+function readForm() {
+  const n = tripDays() || MAX_DAYS;
+  const activities = {};
+  for (const box of $$('[data-act]')) {
+    if (!box.checked) continue;
+    const raw = parseInt($(`[data-count="${box.dataset.act}"]`).value, 10);
+    activities[box.dataset.act] = Math.min(n, Math.max(1, raw || 1));
+  }
+  return {
+    type: $('input[name="type"]:checked')?.value || 'city',
+    international: $('#international').checked,
+    activities,
+    laundry: {
+      mode: $('input[name="laundry"]:checked')?.value || 'none',
+      every: Math.min(14, Math.max(1, parseInt($('#every').value, 10) || 3)),
+    },
+    rewear: $('#rewear').value,
+  };
+}
+
+export function fillForm(trip) {
+  setPicked(trip ? trip.place : null);
+  $('#start').value = trip?.start || '';
+  $('#end').value = trip?.end || '';
+  $(`input[name="type"][value="${trip?.type || 'city'}"]`).checked = true;
+  $('#international').checked = Boolean(trip?.international);
+  for (const box of $$('[data-act]')) {
+    const count = trip?.activities?.[box.dataset.act];
+    box.checked = Boolean(count);
+    $(`[data-count="${box.dataset.act}"]`).value = count || 1;
+  }
+  $(`input[name="laundry"][value="${trip?.laundry?.mode || 'none'}"]`).checked = true;
+  $('#every').value = trip?.laundry?.every || 3;
+  $('#rewear').value = trip?.rewear || 'normal';
+  showError('');
+  syncForm();
+}
+
+function showError(message) {
+  const el = $('#form-error');
+  el.textContent = message;
+  el.hidden = !message;
+}
+
+function validate() {
+  if (!picked) return 'Pick a destination from the list first.';
+  const start = $('#start').value;
+  const end = $('#end').value;
+  if (!start || !end) return 'Choose the dates you leave and return.';
+  if (end < start) return 'The return date is before the leave date.';
+  if (start < todayISO()) return 'The leave date is in the past. Choose today or later.';
+  const n = tripDays();
+  if (n > MAX_DAYS) return `Trips can be up to ${MAX_DAYS} days long. This one is ${n}.`;
+  return '';
+}
+
+const sameWeather = (trip) => trip && picked && trip.place.id === picked.id && trip.start === $('#start').value && trip.end === $('#end').value;
+
+// Changing activities, laundry and so on updates the list at once: no new weather is needed.
+function onChange() {
+  syncForm();
+  const trip = currentTrip();
+  if (sameWeather(trip)) upsertTrip({ ...trip, ...readForm() });
+}
+
+async function onSubmit(e) {
+  e.preventDefault();
+  const problem = validate();
+  showError(problem);
+  if (problem) return;
+
+  const btn = $('#build');
+  btn.disabled = true;
+  btn.textContent = 'Checking the weather…';
+  try {
+    const start = $('#start').value;
+    const end = $('#end').value;
+    const days = await fetchTripWeather(picked, start, end);
+    const existing = currentTrip();
+    const trip = {
+      id: existing?.id || uid(),
+      createdAt: existing?.createdAt || Date.now(),
+      place: picked,
+      start,
+      end,
+      ...readForm(),
+      days,
+      checked: sameWeather(existing) ? existing.checked : {},
+    };
+    state.currentId = trip.id;
+    upsertTrip(trip);
+    syncForm();
+    if (window.matchMedia('(max-width: 860px)').matches) $('#results').scrollIntoView({ behavior: 'smooth' });
+  } catch (err) {
+    showError(err.message || 'Something went wrong building the list. Try again.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Build packing list';
+  }
+}
+
+export function renderTrips() {
+  $('#new-trip').hidden = !currentTrip();
+  const root = $('#trips-list');
+  if (!state.trips.length) {
+    root.innerHTML = '<p class="empty">No saved trips yet. Build a packing list and it is kept here automatically. <a href="#plan">Plan a trip</a></p>';
+    return;
+  }
+  root.innerHTML = `<ul class="rows">${state.trips.map((t) => {
+    const { done, total } = packedCount(t);
+    return `<li>
+      <div class="what"><span class="name">${esc(tripTitle(t))}</span>
+      <span class="why">${esc(fmtDate(t.start))} to ${esc(fmtDate(t.end, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}. ${done} of ${total} packed.</span></div>
+      <button type="button" class="quiet" data-do="open" data-id="${esc(t.id)}">Open</button>
+      <button type="button" class="quiet" data-do="delete" data-id="${esc(t.id)}">Delete</button>
+    </li>`;
+  }).join('')}</ul>`;
+}

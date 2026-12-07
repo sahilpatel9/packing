@@ -1,0 +1,185 @@
+// The results column: weather strip, packing checklist and day-by-day outfits.
+
+import { bandLabel } from '../catalog.js';
+import { buildPackingList, isSnowy } from '../rules.js';
+import { matchInventory, planRotation } from '../rotation.js';
+import { state, currentTrip, upsertTrip } from '../state.js';
+import { $, esc, plural, fmtTemp, fmtDate, tripTitle, toast } from './dom.js';
+
+export function computeList(trip) {
+  const list = buildPackingList({ ...trip, elevation: trip.place.elevation }, trip.days);
+  return matchInventory(list, state.inventory);
+}
+
+export function packedCount(trip) {
+  const items = computeList(trip).sections.flatMap((s) => s.items);
+  return { done: items.filter((it) => trip.checked?.[it.id]).length, total: items.length };
+}
+
+const ICONS = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  cloud: '<path d="M7 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 9.5 4.25 4.25 0 0 1 17.5 18z"/>',
+  rain: '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 6.5 4.25 4.25 0 0 1 17.5 15z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
+  snow: '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 6.5 4.25 4.25 0 0 1 17.5 15z"/><path d="M8 19h.01M12 19h.01M16 19h.01M10 22h.01M14 22h.01"/>',
+  fog: '<path d="M4 9h16M4 13h16M7 17h10"/>',
+  storm: '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 6.5 4.25 4.25 0 0 1 17.5 15z"/><path d="M13 14l-3 4h3l-2 4"/>',
+};
+const SKY_WORDS = { sun: 'clear', cloud: 'cloudy', rain: 'rain', snow: 'snow', fog: 'fog', storm: 'thunderstorms' };
+const icon = (sky) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[sky] || ICONS.cloud}</svg>`;
+
+// Each day hangs from the rail; its bar spans the day's low to high on a scale shared by the trip.
+function rail(days, washDays, unit) {
+  const TRACK = 96, GUTTER = 20;
+  const hi = Math.max(...days.map((d) => d.tMax));
+  const lo = Math.min(...days.map((d) => d.tMin));
+  const span = Math.max(hi - lo, 1);
+  return `<div class="rail" role="list" aria-label="Weather for each day">${days.map((d, i) => {
+    const top = GUTTER + ((hi - d.tMax) / span) * TRACK;
+    const height = Math.max(6, ((d.tMax - d.tMin) / span) * TRACK);
+    const rain = d.precipProb != null && d.precipProb >= 20 ? `${Math.round(d.precipProb)}%` : '';
+    const wetWord = isSnowy(d) ? 'snow' : 'rain';
+    const label = `${fmtDate(d.date)}: ${SKY_WORDS[d.sky] || 'cloudy'}, high ${fmtTemp(d.tMax, unit)}, low ${fmtTemp(d.tMin, unit)}${rain ? `, ${rain} chance of ${wetWord}` : ''}, ${d.source === 'forecast' ? 'forecast' : 'typical for the date'}`;
+    return `<div class="day ${d.source}" role="listitem" aria-label="${esc(label)}">
+      <span class="dow">${esc(fmtDate(d.date, { weekday: 'short' }))}</span>
+      <span class="dom">${esc(fmtDate(d.date, { day: 'numeric', month: 'short' }))}</span>
+      ${icon(d.sky)}
+      <div class="track" style="height:${TRACK + GUTTER * 2}px">
+        <span class="t hi" style="top:${top - 19}px">${fmtTemp(d.tMax, unit)}</span>
+        <span class="bar" style="top:${top}px;height:${height}px"></span>
+        <span class="t lo" style="top:${top + height + 2}px">${fmtTemp(d.tMin, unit)}</span>
+      </div>
+      <span class="wet">${rain ? `${rain} ${wetWord}` : '&nbsp;'}</span>
+      ${washDays.includes(i + 1) ? '<span class="washtag">Wash</span>' : ''}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function gist(s, unit) {
+  const parts = [`${bandLabel(s.band)}: ${fmtTemp(s.tMin, unit)} to ${fmtTemp(s.tMax, unit)}${unit}.`];
+  parts.push(s.rainy ? `Rain likely on ${plural(s.rainy, 'day')}.` : 'Little rain expected.');
+  if (s.snowy) parts.push(`Snow likely on ${plural(s.snowy, 'day')}.`);
+  parts.push(s.typicalDays === 0 ? 'Live forecast.'
+    : s.forecastDays === 0 ? 'Too far ahead to forecast, so this is the typical weather for these dates.'
+      : `Forecast for ${plural(s.forecastDays, 'day')}, typical weather for the other ${s.typicalDays}.`);
+  return parts.join(' ');
+}
+
+function line(it, checked) {
+  const own = it.picks?.length
+    ? `<span class="own">From your clothes: ${esc(it.picks.map((p) => (p.count > 1 ? `${p.name} ×${p.count}` : p.name)).join(', '))}</span>` : '';
+  const have = it.qty - (it.short || 0);
+  const short = it.short > 0
+    ? `<span class="short">You own ${have} that ${have === 1 ? 'suits' : 'suit'}, so you are ${it.short} short. Wash more often or pack something else.</span>` : '';
+  return `<li class="line${checked ? ' done' : ''}">
+    <label>
+      <input type="checkbox" data-item="${esc(it.id)}"${checked ? ' checked' : ''}>
+      <span class="qty">${it.qty}</span>
+      <span class="what"><span class="name">${esc(it.label)}</span><span class="why">${esc(it.why)}</span>${own}${short}</span>
+    </label>
+  </li>`;
+}
+
+const wearText = (p) => (p ? `${esc(p.name)}${p.wear > 1 ? ` <span class="again">wear ${p.wear}</span>` : ''}` : '');
+
+function rotationTable(plan, days, unit) {
+  return `<table class="rota stack">
+    <thead><tr><th>Day</th><th>Weather</th><th>Top</th><th>Bottom</th><th>Layers</th></tr></thead>
+    <tbody>${plan.map((d, i) => {
+      const day = days[i];
+      const layers = [d.layer?.name, d.outer?.name].filter(Boolean).map(esc).join(', ');
+      return `<tr${d.wash ? ' class="wash"' : ''}>
+        <td data-l="Day"><strong>${esc(fmtDate(d.date))}</strong>${d.wash ? ' <span class="washtag">Wash tonight</span>' : ''}</td>
+        <td data-l="Weather">${bandLabel(d.band)}, ${fmtTemp(day.tMin, unit)} to ${fmtTemp(day.tMax, unit)}</td>
+        <td data-l="Top">${wearText(d.top)}</td>
+        <td data-l="Bottom">${wearText(d.bottom)}</td>
+        <td data-l="Layers">${layers}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
+
+export function renderResults() {
+  const root = $('#results');
+  const trip = currentTrip();
+  if (!trip) {
+    root.innerHTML = `<div class="empty">
+      <h2>Your packing list appears here</h2>
+      <p>Pick a destination and dates. The list is worked out from the weather on those days, what you plan to do, and how often you can wash clothes.</p>
+    </div>`;
+    return;
+  }
+  const unit = state.prefs.unit;
+  const list = computeList(trip);
+  const rotation = planRotation(list, trip.days);
+  const items = list.sections.flatMap((s) => s.items);
+  const done = items.filter((it) => trip.checked?.[it.id]).length;
+  const where = [trip.place.region, trip.place.country].filter(Boolean).join(', ');
+
+  root.innerHTML = `
+    <header class="trip-head">
+      <h1>${esc(tripTitle(trip))}</h1>
+      <p class="dates">${esc(fmtDate(trip.start))} to ${esc(fmtDate(trip.end, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}${where ? `, ${esc(where)}` : ''}</p>
+      <p class="gist">${esc(gist(list.summary, unit))}</p>
+    </header>
+    ${rail(trip.days, list.washDays, unit)}
+    <p class="key"><span class="swatch forecast"></span> Forecast <span class="swatch typical"></span> Typical for the date, from the last 5 years</p>
+    ${list.notes.length ? `<ul class="notes">${list.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+
+    <section aria-labelledby="list-title">
+      <div class="head-row">
+        <h2 id="list-title">Packing list</h2>
+        <div class="tools"><span id="packed-count">${done} of ${items.length} packed</span>
+        <button type="button" class="quiet" id="copy-list">Copy list</button></div>
+      </div>
+      ${state.inventory.length ? '' : '<p class="hint">Add what you own under <a href="#clothes">My clothes</a> and this list will name the actual items, and warn you when you are short.</p>'}
+      <div class="groups">${list.sections.map((s) => `
+        <div class="group"><h3>${esc(s.label)}</h3><ul>${s.items.map((it) => line(it, trip.checked?.[it.id])).join('')}</ul></div>`).join('')}
+      </div>
+    </section>
+
+    <section aria-labelledby="rota-title">
+      <div class="head-row"><h2 id="rota-title">What to wear each day</h2></div>
+      <p class="hint">One way to rotate what you pack so nothing is worn past its limit between washes. Swap in smart or activity clothes on the days you need them.</p>
+      ${rotationTable(rotation.days, trip.days, unit)}
+    </section>`;
+}
+
+function listAsText(trip) {
+  const list = computeList(trip);
+  const out = [`Packing list: ${tripTitle(trip)} (${fmtDate(trip.start)} to ${fmtDate(trip.end)})`];
+  for (const s of list.sections) {
+    out.push('', s.label);
+    for (const it of s.items) {
+      const own = it.picks?.length ? ` (${it.picks.map((p) => (p.count > 1 ? `${p.name} x${p.count}` : p.name)).join(', ')})` : '';
+      out.push(`[${trip.checked?.[it.id] ? 'x' : ' '}] ${it.qty} x ${it.label}${own}`);
+    }
+  }
+  return out.join('\n');
+}
+
+export function initResults() {
+  const root = $('#results');
+  root.addEventListener('change', (e) => {
+    const box = e.target.closest('input[data-item]');
+    const trip = currentTrip();
+    if (!box || !trip) return;
+    const checked = { ...trip.checked, [box.dataset.item]: box.checked };
+    // Update in place so the checkbox keeps keyboard focus.
+    upsertTrip({ ...trip, checked }, { silent: true });
+    box.closest('.line').classList.toggle('done', box.checked);
+    const total = root.querySelectorAll('input[data-item]').length;
+    $('#packed-count').textContent = `${root.querySelectorAll('input[data-item]:checked').length} of ${total} packed`;
+    document.dispatchEvent(new CustomEvent('packed-changed'));
+  });
+  root.addEventListener('click', async (e) => {
+    if (!e.target.closest('#copy-list')) return;
+    const trip = currentTrip();
+    if (!trip) return;
+    try {
+      await navigator.clipboard.writeText(listAsText(trip));
+      toast('Copied list.');
+    } catch {
+      toast('Copying is blocked in this browser. Select the list and copy it by hand.');
+    }
+  });
+}

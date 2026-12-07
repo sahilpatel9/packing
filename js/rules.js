@@ -1,0 +1,277 @@
+// Packing rules: turns a trip and its daily weather into a packing list.
+// Pure functions only, no browser APIs, so they can be unit-tested anywhere.
+
+import { bandFor, THRESHOLDS as T } from './catalog.js';
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+export function isRainy(d) {
+  if (d.precipProb == null) return (d.precip ?? 0) >= T.rainMm;
+  return d.precipProb >= (d.source === 'typical' ? T.rainProbTypical : T.rainProb);
+}
+export function isSnowy(d) {
+  return (d.snow ?? 0) >= T.snowCm;
+}
+export function needsLayer(d) {
+  return d.feelsMax < T.layerHigh || d.feelsMin < T.layerLow;
+}
+// UV is missing for "typical" days, so fall back on warmth.
+export function isSunny(d) {
+  return d.uv != null ? d.uv >= T.uv : d.feelsMax >= 24;
+}
+
+export function summarizeWeather(days) {
+  const bands = { hot: 0, warm: 0, mild: 0, cool: 0, cold: 0, freezing: 0 };
+  let rainy = 0, snowy = 0, windy = 0, sunny = 0, layerDays = 0, forecastDays = 0;
+  for (const d of days) {
+    bands[bandFor(d.feelsMax)]++;
+    if (isSnowy(d)) snowy++;
+    else if (isRainy(d)) rainy++; // a wet day below freezing is a snow day, not a rain day
+    if ((d.wind ?? 0) >= T.windKmh) windy++;
+    if (isSunny(d)) sunny++;
+    if (needsLayer(d)) layerDays++;
+    if (d.source === 'forecast') forecastDays++;
+  }
+  const n = days.length;
+  const avg = (f) => days.reduce((s, d) => s + f(d), 0) / n;
+  return {
+    n,
+    bands,
+    band: bandFor(avg((d) => d.feelsMax)),
+    coldest: bandFor(Math.min(...days.map((d) => d.feelsMax))),
+    warmest: bandFor(Math.max(...days.map((d) => d.feelsMax))),
+    tMax: Math.max(...days.map((d) => d.tMax)),
+    tMin: Math.min(...days.map((d) => d.tMin)),
+    swing: avg((d) => d.tMax - d.tMin),
+    rainy,
+    snowy,
+    windy,
+    sunny,
+    layerDays,
+    coldDays: bands.cold + bands.freezing,
+    forecastDays,
+    typicalDays: n - forecastDays,
+  };
+}
+
+// Which days to wash on, and how many days of clothes that means carrying.
+// A wash is skipped when only one day would be left after it.
+export function laundryPlan(nDays, laundry) {
+  const every = Math.floor(laundry?.every || 0);
+  if (!laundry || laundry.mode === 'none' || every < 1) return { cycle: nDays, washDays: [] };
+  const washDays = [];
+  for (let d = every; d < nDays; d += every) if (nDays - d > 1) washDays.push(d);
+  if (!washDays.length) return { cycle: nDays, washDays };
+  const longestStretch = Math.max(every, nDays - washDays[washDays.length - 1]);
+  // Sink washing dries overnight and hotel services take a day: keep one day in hand.
+  const buffer = laundry.mode === 'machine' ? 0 : 1;
+  return { cycle: Math.min(nDays, longestStretch + buffer), washDays };
+}
+
+const TOP_WEARS = { short: { low: 1, normal: 1, high: 2 }, long: { low: 1, normal: 2, high: 3 } };
+const BOTTOM_WEARS = { low: 2, normal: 3, high: 4 };
+
+export function buildPackingList(trip, days) {
+  const w = summarizeWeather(days);
+  const n = w.n;
+  const act = trip.activities || {};
+  const rewear = trip.rewear || 'normal';
+  const { cycle, washDays } = laundryPlan(n, trip.laundry);
+  const washing = washDays.length > 0;
+  // How many of `count` trip days fall inside one stretch between washes.
+  const perCycle = (count) => Math.min(cycle, Math.ceil((count * cycle) / n));
+  const cycleWhy = washing
+    ? `washing every ${plural(trip.laundry.every, 'day')}, so ${plural(cycle, 'day')} of clothes covers it`
+    : `${plural(n, 'day')} with no laundry`;
+
+  const sec = { clothes: [], layers: [], shoes: [], activity: [], accessories: [], laundry: [], essentials: [] };
+  const add = (section, id, label, qty, why, extra = {}) => {
+    if (qty > 0) sec[section].push({ id, label, qty, why, ...extra });
+  };
+  const notes = [];
+
+  // ---- Tops
+  const biz = act.business ? perCycle(Math.min(act.business, n)) : 0;
+  const casualDays = Math.max(1, cycle - biz);
+  const shortShare = (w.bands.hot + w.bands.warm + w.bands.mild * 0.5) / n;
+  const shortDays = Math.round(casualDays * shortShare);
+  const longDays = casualDays - shortDays;
+  const shortWears = TOP_WEARS.short[rewear];
+  const longWears = TOP_WEARS.long[rewear];
+  add('clothes', 'top-short', 'T-shirts or short-sleeve tops', Math.ceil(shortDays / shortWears),
+    `${plural(w.bands.hot + w.bands.warm + w.bands.mild, 'mild-to-hot day')}; ${cycleWhy}`,
+    { role: 'top', kind: 'short', wears: shortWears, slot: { category: 'top', warmth: ['light', 'mid'] } });
+  add('clothes', 'top-long', 'Long-sleeve tops', Math.ceil(longDays / longWears),
+    `${plural(w.bands.mild + w.bands.cool + w.coldDays, 'mild-to-cold day')}; ${cycleWhy}`,
+    { role: 'top', kind: 'long', wears: longWears, slot: { category: 'top', warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'warm', 'light'] } });
+
+  // ---- Bottoms
+  let bottomWears = BOTTOM_WEARS[rewear];
+  if (w.band === 'hot') bottomWears = Math.max(1, bottomWears - 1);
+  let bottoms = Math.ceil(cycle / bottomWears);
+  if (n >= 3) bottoms = Math.max(bottoms, 2);
+  const shortsShare = (w.bands.hot + w.bands.warm * 0.5) / n;
+  let shorts = Math.round(bottoms * shortsShare);
+  if (bottoms >= 2) {
+    if (w.bands.hot > 0) shorts = Math.max(shorts, 1);
+    shorts = Math.min(shorts, bottoms - 1); // always keep one pair of trousers
+  } else {
+    shorts = shortsShare > 0.6 ? 1 : 0;
+  }
+  add('clothes', 'bottom-shorts', 'Shorts', shorts, `${plural(w.bands.hot + w.bands.warm, 'warm or hot day')}`,
+    { role: 'bottom', kind: 'shorts', wears: bottomWears, slot: { category: 'bottom', warmth: ['light'] } });
+  add('clothes', 'bottom-trousers', w.coldDays ? 'Warm trousers' : 'Trousers or jeans', bottoms - shorts,
+    `each pair is good for about ${plural(bottomWears, 'wear')}`,
+    { role: 'bottom', kind: 'trousers', wears: bottomWears, slot: { category: 'bottom', warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'light', 'warm'] } });
+
+  add('clothes', 'underwear', 'Underwear', cycle + 1, `one a day plus a spare; ${cycleWhy}`, { slot: { category: 'underwear' } });
+  add('clothes', 'socks', 'Pairs of socks', cycle + 1, `one a day plus a spare`, { slot: { category: 'socks' } });
+  add('clothes', 'sleepwear', 'Sleepwear', Math.ceil(cycle / 4), 'one set lasts about four nights', { slot: { category: 'sleepwear' } });
+
+  // ---- Layers and outerwear
+  if (w.layerDays > 0) {
+    add('layers', 'midlayer', w.coldDays ? 'Warm jumper or fleece' : 'Light jumper or overshirt',
+      clamp(Math.ceil(perCycle(w.layerDays) / 5), 1, 3),
+      `${plural(w.layerDays, 'day')} with a cool daytime or chilly evening`,
+      { role: 'layer', slot: { category: 'midlayer', warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'light', 'warm'] } });
+  }
+  const thermalDays = Math.max(w.bands.freezing, act.ski || 0);
+  if (thermalDays > 0) {
+    add('layers', 'thermals', 'Thermal base layers (top and leggings)', clamp(Math.ceil(perCycle(thermalDays) / 3), 1, 3),
+      act.ski ? `${plural(act.ski, 'day')} on the slopes` : `${plural(w.bands.freezing, 'day')} below freezing`);
+  }
+  const wet = w.rainy > 0 || w.snowy > 0;
+  const coat = { freezing: 'Insulated winter coat', cold: 'Warm coat', cool: 'Jacket' }[w.coldest];
+  if (coat) {
+    add('layers', 'coat', wet ? `${coat}, ideally waterproof` : coat, 1,
+      `coldest day feels ${w.coldest}${wet ? ', and it may be wet' : ''}`,
+      { role: 'outer', slot: { category: 'outerwear', warmth: w.coldest === 'cool' ? ['mid', 'light', 'warm'] : ['warm', 'mid'], prefer: wet ? ['waterproof'] : [] } });
+  } else if (w.rainy > 0) {
+    add('layers', 'rain-jacket', 'Light rain jacket', 1, `rain likely on ${plural(w.rainy, 'day')}`,
+      { role: 'outer', slot: { category: 'outerwear', warmth: ['light', 'mid'], tags: ['waterproof'] } });
+  } else if (w.windy > 0) {
+    add('layers', 'wind-jacket', 'Light windproof jacket', 1, `strong wind on ${plural(w.windy, 'day')}`,
+      { role: 'outer', slot: { category: 'outerwear', warmth: ['light', 'mid'] } });
+  }
+
+  // ---- Shoes
+  const mostlyWet = w.rainy * 2 >= n;
+  add('shoes', 'shoes-everyday', mostlyWet ? 'Water-resistant everyday shoes' : 'Comfortable everyday shoes', 1,
+    mostlyWet ? `rain likely on ${w.rainy} of ${plural(n, 'day')}` : 'for travelling and walking around',
+    { slot: { category: 'shoes', prefer: mostlyWet ? ['waterproof'] : ['casual'] } });
+  if (w.snowy > 0) {
+    add('shoes', 'shoes-snow', 'Insulated waterproof boots', 1, `snow likely on ${plural(w.snowy, 'day')}`,
+      { slot: { category: 'shoes', warmth: ['warm'], prefer: ['waterproof'] } });
+  }
+  if (w.bands.hot > 0 || trip.type === 'beach') {
+    add('shoes', 'shoes-sandals', 'Sandals', 1, trip.type === 'beach' ? 'beach trip' : `${plural(w.bands.hot, 'hot day')}`,
+      { slot: { category: 'shoes', warmth: ['light'] } });
+  }
+  if (act.formal || act.business || act.nightlife) {
+    add('shoes', 'shoes-smart', 'Smart shoes', 1, 'for meetings, dinners or nights out',
+      { slot: { category: 'shoes', tags: ['smart'] } });
+  }
+
+  // ---- Activities
+  if (act.business) {
+    add('activity', 'biz-shirts', 'Smart shirts or tops', biz, `${plural(act.business, 'day')} of meetings, one fresh per day`,
+      { role: 'top', kind: 'smart', wears: 1, slot: { category: 'top', tags: ['smart'] } });
+    add('activity', 'biz-trousers', 'Smart trousers or suit', clamp(Math.ceil(biz / 3), 1, 2), 'worn about three times each',
+      { slot: { category: 'bottom', tags: ['smart'] } });
+    add('activity', 'biz-blazer', 'Blazer', 1, 'for meetings', { slot: { category: 'outerwear', tags: ['smart'] } });
+  }
+  if (act.formal) {
+    add('activity', 'formal-outfit', 'Formal outfit', act.formal >= 3 ? 2 : 1, `${plural(act.formal, 'formal event')}`);
+  }
+  if (act.nightlife) {
+    add('activity', 'night-top', 'Going-out tops', Math.min(perCycle(act.nightlife), 3), `${plural(act.nightlife, 'night')} out`,
+      { slot: { category: 'top', tags: ['smart'] } });
+  }
+  if (act.gym) {
+    const sets = perCycle(Math.min(act.gym, n));
+    add('activity', 'gym-kit', 'Workout sets (top, shorts, sports socks)', sets,
+      washing ? `${plural(act.gym, 'session')}, washed between` : `${plural(act.gym, 'session')}, one set each`,
+      { slot: { category: 'activewear' } });
+    add('activity', 'gym-shoes', 'Trainers', 1, 'for the gym or running', { slot: { category: 'shoes', tags: ['active'] } });
+  }
+  if (act.hiking) {
+    const hikes = perCycle(Math.min(act.hiking, n));
+    add('activity', 'hike-tops', 'Quick-dry hiking tops', hikes, `${plural(act.hiking, 'day')} of hiking`,
+      { slot: { category: 'activewear', prefer: ['active'] } });
+    add('activity', 'hike-trousers', 'Hiking trousers or shorts', hikes > 3 ? 2 : 1, 'fine to re-wear on the trail');
+    add('activity', 'hike-socks', 'Pairs of hiking socks', hikes, 'a dry pair for each hike');
+    add('activity', 'hike-boots', 'Hiking boots or trail shoes', 1, 'for uneven ground',
+      { slot: { category: 'shoes', tags: ['active'], prefer: ['waterproof'] } });
+    add('activity', 'hike-pack', 'Daypack and water bottle', 1, 'for carrying layers, water and food');
+  }
+  const swimDays = act.swim || (trip.type === 'beach' ? n : 0);
+  if (swimDays) {
+    add('activity', 'swimwear', 'Swimwear', swimDays > 2 ? 2 : 1, swimDays > 2 ? 'one to wear while the other dries' : `${plural(swimDays, 'day')} of swimming`,
+      { slot: { category: 'swimwear' } });
+    add('activity', 'swim-towel', 'Quick-dry towel', 1, 'pool and beach towels are not always provided');
+  }
+  if (act.ski) {
+    add('activity', 'ski-shell', 'Ski jacket and ski trousers', 1, `${plural(act.ski, 'day')} of skiing`);
+    add('activity', 'ski-socks', 'Pairs of ski socks', Math.min(perCycle(act.ski), 4), 'a dry pair each day');
+    add('activity', 'ski-kit', 'Ski gloves, goggles and neck warmer', 1, 'cold, glare and wind on the lifts');
+  }
+
+  // ---- Accessories
+  if (w.coldDays > 0) add('accessories', 'cold-kit', 'Warm hat, gloves and scarf', 1, `${plural(w.coldDays, 'cold day')}`);
+  if (w.rainy > 0 && ['city', 'business', 'family'].includes(trip.type)) {
+    add('accessories', 'umbrella', 'Compact umbrella', 1, `rain likely on ${plural(w.rainy, 'day')}`);
+  }
+  const highUp = (trip.elevation ?? 0) >= T.highAltitudeM;
+  if (w.sunny > 0 || act.ski || highUp) {
+    add('accessories', 'sun-kit', 'Sunglasses and sunscreen', 1,
+      act.ski ? 'snow glare is strong' : highUp && !w.sunny ? 'sun is stronger at altitude' : `strong sun on ${plural(w.sunny, 'day')}`);
+  }
+  if (w.bands.hot > 0 || (w.sunny > 0 && ['beach', 'outdoors'].includes(trip.type))) {
+    add('accessories', 'sun-hat', 'Sun hat', 1, 'long stretches in direct sun');
+  }
+  if (trip.type === 'city' || trip.type === 'family') add('accessories', 'day-bag', 'Day bag', 1, 'for days out');
+  if (trip.type === 'beach') add('accessories', 'beach-bag', 'Beach bag', 1, 'for towel, water and sunscreen');
+  if (trip.type === 'outdoors') {
+    if (!act.hiking) add('accessories', 'daypack', 'Daypack and water bottle', 1, 'for days outside');
+    if (w.bands.hot + w.bands.warm > 0) add('accessories', 'repellent', 'Insect repellent', 1, 'warm weather outdoors');
+  }
+
+  // ---- Laundry kit
+  const mode = trip.laundry?.mode || 'none';
+  add('laundry', 'laundry-bag', 'Bag for worn clothes', 1, 'keeps clean and worn apart');
+  if (washing && mode === 'machine') add('laundry', 'detergent', 'Detergent sheets or pods', washDays.length, `${plural(washDays.length, 'wash')} planned`);
+  if (washing && mode === 'sink') {
+    add('laundry', 'travel-wash', 'Travel wash or detergent sheets', 1, `${plural(washDays.length, 'sink wash')} planned`);
+    add('laundry', 'clothesline', 'Travel clothesline and sink stopper', 1, 'for drying overnight');
+  }
+
+  // ---- Essentials
+  add('essentials', 'toiletries', 'Toiletries bag', 1, 'the daily basics');
+  add('essentials', 'chargers', 'Phone charger and power bank', 1, 'for travel days');
+  add('essentials', 'meds', 'Medication and a few plasters', 1, 'enough for the whole trip');
+  add('essentials', 'wallet', 'Wallet and ID', 1, 'cards and identification');
+  if (trip.international) {
+    add('essentials', 'passport', 'Passport and travel documents', 1, 'travelling abroad');
+    add('essentials', 'adapter', 'Travel plug adapter', 1, 'sockets may differ');
+  }
+  if (trip.type === 'business' || act.business) add('essentials', 'laptop', 'Laptop and charger', 1, 'for work');
+
+  // ---- Notes
+  if (washing) {
+    const when = washDays.length === 1 ? `day ${washDays[0]}` : `days ${washDays.slice(0, -1).join(', ')} and ${washDays[washDays.length - 1]}`;
+    notes.push(`Wash on ${when}. That lets you carry ${plural(cycle, 'day')} of clothes instead of ${n}.`);
+    if (mode === 'sink') notes.push('Favour quick-dry fabrics: cotton and denim can take more than a night to dry.');
+    if (mode === 'service') notes.push('Check the hotel\'s turnaround time before relying on same-day service.');
+  } else if (mode !== 'none') {
+    notes.push('The trip is short enough that no wash is needed.');
+  }
+  if (w.swing >= 12) notes.push('Days and nights differ a lot here, so dress in layers you can take off.');
+  if (w.windy > 0 && coat) notes.push(`Strong wind on ${plural(w.windy, 'day')}: it will feel colder than the thermometer says.`);
+  if (highUp) notes.push('This place is at altitude: expect stronger sun and colder nights than the numbers suggest.');
+  if (w.typicalDays > 0) notes.push(`${plural(w.typicalDays, 'day')} ${w.typicalDays === 1 ? 'is' : 'are'} too far ahead to forecast and use typical weather for those dates. Rebuild the list closer to departure.`);
+
+  const LABELS = { clothes: 'Clothes', layers: 'Layers and outerwear', shoes: 'Shoes', activity: 'Activity gear', accessories: 'Accessories', laundry: 'Laundry kit', essentials: 'Essentials' };
+  const sections = Object.keys(sec).filter((id) => sec[id].length).map((id) => ({ id, label: LABELS[id], items: sec[id] }));
+  return { summary: w, cycle, washDays, sections, notes };
+}

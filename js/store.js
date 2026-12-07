@@ -1,0 +1,57 @@
+// Everything is kept in this browser's localStorage. Export gives a backup file.
+
+const KEYS = { inventory: 'packing.inventory', trips: 'packing.trips', prefs: 'packing.prefs' };
+const DEFAULT_PREFS = { unit: 'C' };
+
+function read(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function write(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+
+export const loadInventory = () => read(KEYS.inventory, []);
+export const saveInventory = (items) => write(KEYS.inventory, items);
+export const loadTrips = () => read(KEYS.trips, []);
+export const saveTrips = (trips) => write(KEYS.trips, trips);
+export const loadPrefs = () => ({ ...DEFAULT_PREFS, ...read(KEYS.prefs, {}) });
+export const savePrefs = (prefs) => write(KEYS.prefs, prefs);
+
+export function exportData() {
+  return { app: 'packing', version: 1, exportedAt: new Date().toISOString(), inventory: loadInventory(), trips: loadTrips(), prefs: loadPrefs() };
+}
+
+// Returns the cleaned inventory from a backup file, or throws with a plain reason.
+export function parseBackup(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('That file is not a packing backup (it is not valid JSON).');
+  }
+  if (!data || !Array.isArray(data.inventory)) throw new Error('That file has no clothes list in it.');
+  const inventory = data.inventory
+    .filter((it) => it && typeof it.name === 'string' && typeof it.category === 'string')
+    .map((it) => ({
+      id: typeof it.id === 'string' ? it.id : uid(),
+      name: it.name.slice(0, 80),
+      category: it.category,
+      warmth: ['light', 'mid', 'warm'].includes(it.warmth) ? it.warmth : 'mid',
+      tags: Array.isArray(it.tags) ? it.tags.filter((t) => typeof t === 'string') : [],
+      qty: Math.max(1, Math.min(99, Math.floor(Number(it.qty) || 1))),
+    }));
+  return { inventory, trips: Array.isArray(data.trips) ? data.trips : null };
+}
