@@ -26,6 +26,10 @@
   --stripes: repeating-linear-gradient(135deg, #000 0 3px, transparent 3px 5.5px);
 }
 
+/* The header switch sets data-theme; without it the page follows the system. */
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-padding-top: 120px; } /* keeps scrolled-to content clear of the sticky header */
 [hidden] { display: none !important; }
@@ -62,9 +66,9 @@ a:hover { text-decoration-color: currentColor; }
   color: var(--muted); font: inherit; font-size: 14px; font-weight: 550; line-height: 22px;
   text-decoration: none; white-space: nowrap; cursor: pointer;
 }
-.units button { padding: 6px 11px; }
+.units button { display: inline-flex; align-items: center; justify-content: center; padding: 6px 11px; }
 .top nav a:hover, .units button:hover { color: var(--ink); }
-.top nav a[aria-current], .units button[aria-pressed='true'] { background: var(--surface); color: var(--accent-deep); box-shadow: 0 1px 2px rgb(15 40 80 / 0.14); }
+.top nav a[aria-current], .units button[aria-pressed='true'] { background: light-dark(#ffffff, #2b3d5c); color: var(--accent-deep); box-shadow: 0 1px 2px rgb(15 40 80 / 0.14); }
 @media (max-width: 640px) {
   .top nav { order: 3; flex: 1 0 100%; }
   .top nav a { flex: 1; min-height: 38px; padding: 8px 6px; text-align: center; }

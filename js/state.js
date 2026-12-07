@@ -36,6 +36,12 @@ export function setInventory(items) {
   notify();
 }
 
+export function setTheme(theme) {
+  state.prefs = { ...state.prefs, theme };
+  store.savePrefs(state.prefs);
+  notify();
+}
+
 export function setUnit(unit) {
   state.prefs = { ...state.prefs, unit };
   store.savePrefs(state.prefs);

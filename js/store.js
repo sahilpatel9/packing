@@ -1,7 +1,7 @@
 // Everything is kept in this browser's localStorage. Export gives a backup file.
 
 const KEYS = { inventory: 'packing.inventory', trips: 'packing.trips', prefs: 'packing.prefs' };
-const DEFAULT_PREFS = { unit: 'C' };
+const DEFAULT_PREFS = { unit: 'C', theme: 'auto' }; // theme: 'auto' follows the system
 
 function read(key, fallback) {
   try {
