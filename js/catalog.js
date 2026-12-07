@@ -156,6 +156,16 @@ export const REWEAR = [
 ];
 
 // How tight the list is. Light removes spares and wears things once more; extra choice adds spares.
+// How often you change into a second, smarter outfit for the evening.
+export const EVENINGS = [
+  { id: 'none', label: 'Never', share: 0 },
+  { id: 'some', label: 'Some evenings', share: 1 / 3 },
+  { id: 'most', label: 'Most evenings', share: 2 / 3 },
+  { id: 'all', label: 'Every evening', share: 1 },
+];
+// Used when a trip has not said, so the list offers an evening outfit unless you turn it off.
+export const DEFAULT_EVENINGS = 'some';
+
 export const PACK_STYLES = [
   { id: 'lean', label: 'Pack light', help: 'The minimum that works: no spares, and tops and bottoms are each worn once more than usual.' },
   { id: 'balanced', label: 'Balanced', help: 'Enough for every day, plus one spare set of underwear and socks.' },

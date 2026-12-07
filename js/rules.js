@@ -1,7 +1,7 @@
 // Packing rules: turns a trip and its daily weather into a packing list.
 // Pure functions only, no browser APIs, so they can be unit-tested anywhere.
 
-import { bandFor, tripKinds, THRESHOLDS as T } from './catalog.js';
+import { bandFor, tripKinds, EVENINGS, THRESHOLDS as T } from './catalog.js';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -69,8 +69,19 @@ export function laundryPlan(nDays, laundry) {
   return { cycle: Math.min(nDays, longestStretch + buffer), washDays };
 }
 
+// Which evenings get a second, smarter outfit: spread evenly through the trip, as day numbers.
+// Nights out you have counted are always covered.
+export function eveningDays(trip, n) {
+  const share = EVENINGS.find((e) => e.id === trip?.evenings)?.share ?? 0;
+  const nights = Math.min(n, trip?.activities?.nightlife || 0);
+  const count = Math.max(share ? Math.max(1, Math.round(n * share)) : 0, nights);
+  return Array.from({ length: count }, (_, k) => 1 + Math.floor(((k + 0.5) * n) / count));
+}
+
 const TOP_WEARS = { short: { low: 1, normal: 1, high: 2 }, long: { low: 1, normal: 2, high: 3 } };
 const BOTTOM_WEARS = { low: 2, normal: 3, high: 4 };
+// An evening shirt is on for a few hours, so it goes further than a daytime top.
+const EVENING_WEARS = { low: 1, normal: 2, high: 3 };
 
 export function buildPackingList(trip, days) {
   const w = summarizeWeather(days);
@@ -95,7 +106,7 @@ export function buildPackingList(trip, days) {
     : `${plural(n, 'day')} with no laundry`;
 
   // `hand` is the hand luggage; every other section goes in the suitcase.
-  const sec = { hand: [], clothes: [], layers: [], shoes: [], activity: [], accessories: [], toiletries: [], laundry: [] };
+  const sec = { hand: [], clothes: [], evening: [], layers: [], shoes: [], activity: [], accessories: [], toiletries: [], laundry: [] };
   const add = (section, id, label, qty, why, extra = {}) => {
     if (qty > 0) sec[section].push({ id, label, qty, why, ...extra });
   };
@@ -109,6 +120,14 @@ export function buildPackingList(trip, days) {
   if (w.coldDays) fabrics.materials.push('wool', 'fleece');
   // On safari, neutral colours are chosen first from the clothes you own.
   const look = is('safari') ? { colours: ['beige', 'green', 'brown', 'grey'] } : {};
+
+  // ---- Evenings: how many fall in the longest stretch between washes decides the numbers.
+  const eveDays = eveningDays(trip, n);
+  const stretchEnds = [0, ...washDays, n];
+  const eveStretch = Math.max(0, ...stretchEnds.slice(1).map((end, i) => eveDays.filter((d) => d > stretchEnds[i] && d <= end).length));
+  const eveWears = EVENING_WEARS[rewear] + (lean ? 1 : 0);
+  const eveTops = Math.ceil(eveStretch / eveWears);
+  const eveBottoms = eveStretch ? clamp(Math.ceil(eveStretch / (lean ? 5 : 4)), 1, 3) + (choice ? 1 : 0) : 0;
 
   // ---- Tops
   const biz = act.business ? perCycle(Math.min(act.business, n)) : 0;
@@ -152,17 +171,35 @@ export function buildPackingList(trip, days) {
   } else {
     shorts = shortsShare > 0.6 ? 1 : 0;
   }
+  let trousers = bottoms - shorts;
+  // Two pairs of long trousers in all (evening ones count), so there is a change and a fallback.
+  const secondTrousers = !lean && n >= 5 && trousers + eveBottoms < 2;
+  if (secondTrousers) trousers += 1;
   add('clothes', 'bottom-shorts', 'Shorts', shorts, `${plural(w.bands.hot + w.bands.warm, 'warm or hot day')}`,
     { role: 'bottom', kind: 'shorts', wears: bottomWears, slot: { category: 'bottom', kinds: ['shorts', 'skirt'], warmth: ['light'], ...fabrics, ...look } });
-  add('clothes', 'bottom-trousers', w.coldDays ? 'Warm trousers' : 'Trousers or jeans', bottoms - shorts,
-    `each pair is good for about ${plural(bottomWears, 'wear')}${choice ? '; includes a spare pair for choice' : ''}`,
-    { role: 'bottom', kind: 'trousers', wears: bottomWears, slot: { category: 'bottom', kinds: ['jeans', 'trousers', 'leggings'], warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'light', 'warm'], ...fabrics, ...look } });
+  // In warm weather light trousers (linen, chinos) come before jeans; otherwise jeans lead.
+  const warmTrip = w.band === 'hot' || w.band === 'warm';
+  add('clothes', 'bottom-trousers', w.coldDays ? 'Warm trousers' : warmTrip ? 'Light trousers or jeans' : 'Trousers or jeans', trousers,
+    `each pair is good for about ${plural(bottomWears, 'wear')}${choice ? '; includes a spare pair for choice' : secondTrousers ? '; a second pair so you have a change' : ''}`,
+    { role: 'bottom', kind: 'trousers', wears: bottomWears, slot: { category: 'bottom', kinds: warmTrip ? ['trousers', 'jeans', 'leggings'] : ['jeans', 'trousers', 'leggings'], warmth: w.coldDays ? ['warm', 'mid'] : warmTrip ? ['light', 'mid'] : ['mid', 'light', 'warm'], ...fabrics, ...look } });
 
   const spares = lean ? 0 : choice ? 2 : 1;
   const sparesWhy = ['one a day, no spares', 'one a day plus a spare', 'one a day plus two spares'][spares];
   add('clothes', 'underwear', 'Underwear', cycle + spares, `${sparesWhy}; ${cycleWhy}`, { slot: { category: 'underwear', ...fabrics } });
   add('clothes', 'socks', 'Pairs of socks', cycle + spares, sparesWhy, { slot: { category: 'socks', ...fabrics } });
   add('clothes', 'sleepwear', 'Sleepwear', lean ? 1 : Math.ceil(cycle / 4), lean ? 'one set for the trip' : 'one set lasts about four nights', { slot: { category: 'sleepwear' } });
+
+  // ---- Evening outfits: a second, smarter outfit for the evenings you change.
+  if (eveDays.length) {
+    const eveWhy = eveDays.length === n ? 'changing every evening' : `changing for ${eveDays.length} of ${plural(n, 'evening')}`;
+    add('evening', 'eve-top', 'Evening shirts or smart polos', eveTops + spare(eveTops),
+      `${eveWhy}; each is worn ${eveWears === 1 ? 'once' : eveWears === 2 ? 'twice' : `${eveWears} times`}${washing ? ' between washes' : ''}${spare(eveTops) ? `; includes ${plural(spare(eveTops), 'spare')} for choice` : ''}`,
+      // Smart-casual pieces (good for both) come first, then linen or dress shirts, then plain polos.
+      { role: 'eve-top', wears: eveWears, slot: { category: 'top', kinds: ['shirt', 'polo', 'longsleeve'], prefer: ['smart', 'casual'], ...fabrics } });
+    add('evening', 'eve-bottom', 'Chinos or smart trousers', eveBottoms,
+      `worn for a few hours at a time, so a pair covers about four evenings${choice ? '; includes a spare pair for choice' : ''}`,
+      { role: 'eve-bottom', slot: { category: 'bottom', kinds: ['trousers', 'skirt', 'jeans'], prefer: ['smart', 'casual'], ...fabrics } });
+  }
 
   // ---- Layers and outerwear
   if (w.layerDays > 0) {
@@ -202,8 +239,10 @@ export function buildPackingList(trip, days) {
 
   // ---- Shoes
   const mostlyWet = w.rainy * 2 >= n;
-  add('shoes', 'shoes-everyday', mostlyWet ? 'Water-resistant everyday shoes' : 'Comfortable everyday shoes', 1,
-    mostlyWet ? `rain likely on ${w.rainy} of ${plural(n, 'day')}` : 'for travelling and walking around',
+  // A second pair from five days: a change of look, and one pair can dry or rest.
+  const everyday = !lean && n >= 5 ? 2 : 1;
+  add('shoes', 'shoes-everyday', `${everyday > 1 ? 'Pairs of ' : ''}${mostlyWet ? 'water-resistant' : 'comfortable'} everyday shoes`.replace(/^./, (c) => c.toUpperCase()), everyday,
+    `${mostlyWet ? `rain likely on ${w.rainy} of ${plural(n, 'day')}` : 'for travelling and walking around'}${everyday > 1 ? '; two different pairs so you have a change' : ''}`,
     { slot: { category: 'shoes', kinds: mostlyWet ? ['boots', 'everyday', 'trainers'] : ['everyday', 'trainers', 'boots'], prefer: mostlyWet ? ['waterproof'] : ['casual'] } });
   if (w.snowy > 0) {
     add('shoes', 'shoes-snow', 'Insulated waterproof boots', 1, `snow likely on ${plural(w.snowy, 'day')}`,
@@ -213,8 +252,8 @@ export function buildPackingList(trip, days) {
     add('shoes', 'shoes-sandals', 'Sandals', 1, is('beach') ? 'for the beach' : `${plural(w.bands.hot, 'hot day')}`,
       { slot: { category: 'shoes', kinds: ['sandals'], warmth: ['light'] } });
   }
-  if (act.formal || act.business || act.nightlife) {
-    add('shoes', 'shoes-smart', 'Smart shoes', 1, 'for meetings, dinners or nights out',
+  if (act.formal || act.business || eveDays.length) {
+    add('shoes', 'shoes-smart', 'Smart shoes', 1, eveDays.length && !act.business && !act.formal ? 'to go with your evening outfits' : 'for meetings, dinners or evenings out',
       { slot: { category: 'shoes', kinds: ['smartshoes', 'boots', 'everyday'], tags: ['smart'] } });
   }
 
@@ -228,10 +267,6 @@ export function buildPackingList(trip, days) {
   }
   if (act.formal) {
     add('activity', 'formal-outfit', 'Formal outfit', act.formal >= 3 ? 2 : 1, `${plural(act.formal, 'formal event')}`);
-  }
-  if (act.nightlife) {
-    add('activity', 'night-top', 'Going-out tops', Math.min(perCycle(act.nightlife), 3), `${plural(act.nightlife, 'night')} out`,
-      { slot: { category: 'top', tags: ['smart'] } });
   }
   if (act.gym) {
     const sets = perCycle(Math.min(act.gym, n));
@@ -375,15 +410,18 @@ export function buildPackingList(trip, days) {
       ? `Washing every ${plural(trip.laundry.every, 'day')} means you only need clothes for the longest stretch between washes: ${plural(cycle, 'day')}, not all ${n}.`
       : `With no laundry, you need clothes for all ${plural(n, 'day')}.`,
     `Tops: one for each of those days${biz ? `, less the ${plural(biz, 'meeting day')} covered by smart shirts` : ''}. The weather splits them: ${shortDays} in short sleeves, ${longDays} in long. A short-sleeve top is worn ${times(shortWears)} and a long-sleeve top ${times(longWears)}, from your re-wearing choice.`,
-    `Bottoms: each pair is worn about ${times(bottomWears)}${w.band === 'hot' ? ' (one fewer than usual, because it is hot)' : ''}, with a second pair on trips of ${lean ? 'five' : 'three'} days or more. Shorts take the share of hot and warm days, and one pair of trousers always stays in.`,
+    `Bottoms: each pair is worn about ${times(bottomWears)}${w.band === 'hot' ? ' (one fewer than usual, because it is hot)' : ''}, with a second pair on trips of ${lean ? 'five' : 'three'} days or more. Shorts take the share of hot and warm days, and one pair of trousers always stays in${lean ? '' : ', two from five days (evening trousers count)'}.`,
+    eveDays.length
+      ? `Evenings: you change ${eveDays.length === n ? 'every evening' : `for ${eveDays.length} of ${plural(n, 'evening')}`}${washing ? `, at most ${eveStretch} between washes` : ''}. An evening top is worn ${times(eveWears)}, and a pair of chinos covers about four evenings.`
+      : 'Evenings: no second outfit, so the list assumes one outfit a day.',
     `Underwear and socks: ${sparesWhy}. Sleepwear: ${lean ? 'one set' : 'one set for every four nights'}.`,
-    `Layers: one jumper for about every five cool days${lean ? ', kept to one when packing light' : ''}. Coats and shoes are one of each kind the weather and your plans call for.`,
+    `Layers: one jumper for about every five cool days${lean ? ', kept to one when packing light' : ''}. Coats are one of each kind the weather calls for. Shoes are one pair for each use${lean ? '' : ', with a second everyday pair from five days'}.`,
     { lean: 'Pack light: no spares, and tops and bottoms are each worn once more than usual (T-shirts excepted when it is hot).',
       balanced: 'Balanced: no extra spares beyond one set of underwear and socks.',
       choice: 'Extra choice: about one spare top for every three, plus an extra pair of bottoms, an extra layer and a second spare set of underwear and socks.' }[style],
   ];
 
-  const LABELS = { hand: 'Hand luggage', clothes: 'Clothes', layers: 'Layers and outerwear', shoes: 'Shoes', activity: 'Activity gear', accessories: 'Accessories', toiletries: 'Toiletries', laundry: 'Laundry kit' };
+  const LABELS = { hand: 'Hand luggage', clothes: 'Clothes', evening: 'Evening outfits', layers: 'Layers and outerwear', shoes: 'Shoes', activity: 'Activity gear', accessories: 'Accessories', toiletries: 'Toiletries', laundry: 'Laundry kit' };
   const sections = Object.keys(sec).filter((id) => sec[id].length).map((id) => ({ id, label: LABELS[id], items: sec[id] }));
-  return { summary: w, cycle, washDays, style, sections, notes, explain };
+  return { summary: w, cycle, washDays, eveningDays: eveDays, style, sections, notes, explain };
 }

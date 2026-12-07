@@ -1,6 +1,7 @@
 // The trip form and the saved-trips screen.
 
-import { TRIP_TYPES, ACTIVITIES, LAUNDRY_MODES, REWEAR, PACK_STYLES, tripKinds } from '../catalog.js';
+import { TRIP_TYPES, ACTIVITIES, LAUNDRY_MODES, REWEAR, PACK_STYLES, EVENINGS, DEFAULT_EVENINGS, tripKinds } from '../catalog.js';
+import { eveningDays } from '../rules.js';
 import { readTripText, describeFound } from '../describe.js';
 import { searchPlaces, fetchTripWeather, todayISO, daysBetween } from '../weather.js';
 import { state, currentTrip, upsertTrip, setTrips, notify } from '../state.js';
@@ -24,6 +25,7 @@ export function initTripForm() {
   $('#type-chips').innerHTML = TRIP_TYPES.map((t) => chip('type', 'checkbox', t.id, t.label)).join('');
   $('#laundry-chips').innerHTML = LAUNDRY_MODES.map((m) => chip('laundry', 'radio', m.id, m.label)).join('');
   $('#style-chips').innerHTML = PACK_STYLES.map((s) => chip('style', 'radio', s.id, s.label)).join('');
+  $('#evening-chips').innerHTML = EVENINGS.map((e) => chip('evenings', 'radio', e.id, e.label)).join('');
   $('#rewear').innerHTML = REWEAR.map((r) => `<option value="${r.id}">${esc(r.label)}</option>`).join('');
   $('#activity-rows').innerHTML = ACTIVITIES.map((a) => `
     <li>
@@ -161,7 +163,19 @@ function syncForm() {
   const mode = $('input[name="laundry"]:checked')?.value || 'none';
   $('#every-row').hidden = mode === 'none';
   $('#style-help').textContent = PACK_STYLES.find((s) => s.id === $('input[name="style"]:checked')?.value)?.help || '';
+  $('#evening-help').textContent = eveningHelp(n);
   $('#new-trip').hidden = !currentTrip();
+}
+
+// Says what the evening choice means for this trip, in its own numbers once the dates are known.
+function eveningHelp(n) {
+  const { evenings, activities } = readForm();
+  const outfit = 'a shirt or smart polo, chinos and smart shoes';
+  if (!(n >= 1)) return evenings === 'none' && !activities.nightlife ? 'One outfit a day, with nothing extra for evenings.' : `A second outfit for the evenings you change: ${outfit}.`;
+  const count = eveningDays({ evenings, activities }, n).length;
+  if (!count) return 'One outfit a day, with nothing extra for evenings.';
+  const floor = evenings === 'none' ? ' (your nights out)' : '';
+  return `A second outfit for ${count === n ? 'every evening' : `${count} of your ${plural(n, 'evening')}`}${floor}: ${outfit}.`;
 }
 
 function readForm() {
@@ -183,6 +197,7 @@ function readForm() {
     },
     rewear: $('#rewear').value,
     style: $('input[name="style"]:checked')?.value || 'balanced',
+    evenings: $('input[name="evenings"]:checked')?.value || DEFAULT_EVENINGS,
   };
 }
 
@@ -206,6 +221,8 @@ export function fillForm(trip) {
   $('#rewear').value = trip?.rewear || 'normal';
   const style = PACK_STYLES.some((s) => s.id === trip?.style) ? trip.style : 'balanced';
   $(`input[name="style"][value="${style}"]`).checked = true;
+  const evenings = EVENINGS.some((e) => e.id === trip?.evenings) ? trip.evenings : DEFAULT_EVENINGS;
+  $(`input[name="evenings"][value="${evenings}"]`).checked = true;
   showError('');
   syncForm();
 }
@@ -260,6 +277,7 @@ async function onSubmit(e) {
       ...readForm(),
       days,
       checked: sameWeather(existing) ? existing.checked : {},
+      pins: existing?.pins || {},
     };
     state.currentId = trip.id;
     upsertTrip(trip);

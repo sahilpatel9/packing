@@ -4,54 +4,128 @@
 import { bandFor, effectiveTags, THRESHOLDS as T } from './catalog.js';
 import { isRainy, isSnowy, needsLayer } from './rules.js';
 
+// How much a repeat costs when choosing the next piece for a line. Small next to a poor fit
+// (wrong warmth costs 10), so variety only decides between clothes that suit about equally.
+const REPEAT = { item: 3, colour: 1.5, kind: 1 };
+
+// Does this piece of clothing suit the line, and how well? Lower scores suit better; null means no.
+function fit(slot, p) {
+  const { kinds, warmth, tags = [], prefer = [], materials = [], avoid = [], colours = [] } = slot;
+  const own = effectiveTags(p);
+  const kindMatch = Boolean(kinds && p.kind && kinds.includes(p.kind));
+  // An item that says what it is must be the right kind of thing (jeans never fill a shorts line).
+  if (kinds && p.kind && !kindMatch) return null;
+  // One that does not say is judged on warmth instead.
+  if (!kindMatch && warmth && p.warmth && !warmth.includes(p.warmth)) return null;
+  if (!tags.every((t) => own.includes(t))) return null;
+  const at = warmth && p.warmth ? warmth.indexOf(p.warmth) : 0;
+  let score = (at < 0 ? warmth.length : at) * 10;
+  if (kindMatch) score -= 20 - kinds.indexOf(p.kind); // kinds are listed best first
+  score -= prefer.filter((t) => own.includes(t)).length * 5;
+  // Earlier in the list is the stronger preference (quick-dry outranks cool when sink-washing).
+  const fabric = materials.indexOf(p.material);
+  if (fabric >= 0) score -= Math.max(2, 4 - fabric * 0.5);
+  if (avoid.includes(p.material)) score += 6;
+  if (colours.includes(p.colour)) score -= 5; // e.g. neutral colours on safari
+  if (!tags.includes('smart') && !prefer.includes('smart') && own.includes('smart')) score += 3;
+  return score;
+}
+
 // Returns a copy of the list where each line that maps to clothing carries:
-//   picks: [{ name, count }] taken from the inventory
-//   short: how many are still missing (only when you own something in that category)
-export function matchInventory(list, inventory) {
+//   picks:   [{ id, name, count }] taken from the inventory, spread across different items
+//   short:   how many are still missing (only when you own something in that category)
+//   options: [{ id, name, fits, usedBy }] other clothes you could swap in
+//   pinned:  true when some of the picks are your own choices
+// `pins` maps a line id to the item ids you chose for it; they are honoured before anything else.
+export function matchInventory(list, inventory, pins = {}) {
   const pool = inventory.map((it) => ({ ...it, tags: it.tags || [], left: Math.max(0, it.qty || 1) }));
   const owned = new Set(pool.map((p) => p.category));
   const lines = list.sections.flatMap((s) => s.items).filter((it) => it.slot);
-  // The pickiest lines choose first: required tags, then the fewest acceptable kinds.
-  // So a smart shirt is not used up as a casual top, nor the only polos before golf gets them.
+  // The pickiest lines choose first: required tags, then a leaning to smart, then the fewest
+  // acceptable kinds. So a smart shirt is not used up as a casual top, evening outfits get the
+  // smart-casual pieces before daytime does, and golf gets polos before they are all gone.
+  const strict = (line) => (line.slot.tags?.length || 0) + (line.slot.prefer?.includes('smart') ? 0.5 : 0);
   const breadth = (line) => line.slot.kinds?.length || 99;
-  const order = [...lines].sort((a, b) => (b.slot.tags?.length || 0) - (a.slot.tags?.length || 0) || breadth(a) - breadth(b));
-  const result = new Map();
+  const order = [...lines].sort((a, b) => strict(b) - strict(a) || breadth(a) - breadth(b));
+  const taken = new Map(lines.map((line) => [line.id, []]));
+  const pinnedLines = new Set();
 
+  // Your own choices come first, so no other line can take them.
   for (const line of order) {
-    const { category, kinds, warmth, tags = [], prefer = [], materials = [], avoid = [], colours = [] } = line.slot;
-    const candidates = pool
-      .filter((p) => p.left > 0 && p.category === category)
-      .map((p) => ({ p, kindMatch: Boolean(kinds && p.kind && kinds.includes(p.kind)), tags: effectiveTags(p) }))
-      // An item that says what it is must be the right kind of thing (jeans never fill a shorts line).
-      .filter((c) => !kinds || !c.p.kind || c.kindMatch)
-      // One that does not say is judged on warmth instead.
-      .filter((c) => c.kindMatch || !warmth || !c.p.warmth || warmth.includes(c.p.warmth))
-      .filter((c) => tags.every((t) => c.tags.includes(t)))
-      .map((c) => {
-        const at = warmth && c.p.warmth ? warmth.indexOf(c.p.warmth) : 0;
-        let score = (at < 0 ? warmth.length : at) * 10;
-        if (c.kindMatch) score -= 20 - kinds.indexOf(c.p.kind); // kinds are listed best first
-        score -= prefer.filter((t) => c.tags.includes(t)).length * 5;
-        // Earlier in the list is the stronger preference (quick-dry outranks cool when sink-washing).
-        const fabric = materials.indexOf(c.p.material);
-        if (fabric >= 0) score -= Math.max(2, 4 - fabric * 0.5);
-        if (avoid.includes(c.p.material)) score += 6;
-        if (colours.includes(c.p.colour)) score -= 5; // e.g. neutral colours on safari
-        if (!tags.includes('smart') && c.tags.includes('smart')) score += 3;
-        return { p: c.p, score };
-      })
-      .sort((a, b) => a.score - b.score);
-
-    const picks = [];
-    let need = line.qty;
-    for (const { p } of candidates) {
-      if (need <= 0) break;
-      const take = Math.min(need, p.left);
-      p.left -= take;
-      need -= take;
-      picks.push({ name: p.name, count: take });
+    const units = taken.get(line.id);
+    for (const id of pins[line.id] || []) {
+      if (units.length >= line.qty) break;
+      const p = pool.find((x) => x.id === id && x.category === line.slot.category && x.left > 0);
+      if (!p) continue; // deleted since, or all of it is already spoken for
+      p.left--;
+      units.push(p);
+      pinnedLines.add(line.id);
     }
-    result.set(line.id, { picks, short: owned.has(category) ? need : 0 });
+  }
+
+  // Then each line takes one piece at a time. Every pick makes another of the same item, colour
+  // or kind a little less attractive, so ten tops are not ten of the same white T-shirt.
+  for (const line of order) {
+    const units = taken.get(line.id);
+    const candidates = pool
+      .filter((p) => p.category === line.slot.category)
+      .map((p) => ({ p, score: fit(line.slot, p) }))
+      .filter((c) => c.score != null);
+    const seen = { item: new Map(), colour: new Map(), kind: new Map() };
+    const note = (p) => {
+      seen.item.set(p, (seen.item.get(p) || 0) + 1);
+      if (p.colour) seen.colour.set(p.colour, (seen.colour.get(p.colour) || 0) + 1);
+      if (p.kind) seen.kind.set(p.kind, (seen.kind.get(p.kind) || 0) + 1);
+    };
+    units.forEach(note);
+    const cost = (c) => c.score
+      + (seen.item.get(c.p) || 0) * REPEAT.item
+      + (seen.colour.get(c.p.colour) || 0) * REPEAT.colour
+      + (seen.kind.get(c.p.kind) || 0) * REPEAT.kind;
+    while (units.length < line.qty) {
+      let best = null;
+      for (const c of candidates) {
+        if (c.p.left > 0 && (!best || cost(c) < cost(best))) best = c;
+      }
+      if (!best) break;
+      best.p.left--;
+      units.push(best.p);
+      note(best.p);
+    }
+  }
+
+  const users = new Map(); // item -> labels of the lines using it
+  for (const line of lines) {
+    for (const p of taken.get(line.id)) users.set(p, (users.get(p) || new Set()).add(line.label));
+  }
+
+  const result = new Map();
+  for (const line of lines) {
+    const units = taken.get(line.id);
+    const picks = [];
+    for (const p of units) {
+      const pick = picks.find((x) => x.p === p);
+      if (pick) pick.count++;
+      else picks.push({ p, count: 1 });
+    }
+    // What else could go here: anything of the same category not already wholly on this line.
+    const options = pool
+      .filter((p) => p.category === line.slot.category)
+      .map((p) => ({ p, score: fit(line.slot, p), here: units.filter((u) => u === p).length }))
+      .filter((o) => o.here < Math.max(1, o.p.qty || 1) && (o.p.left > 0 || [...(users.get(o.p) || [])].some((l) => l !== line.label)))
+      .sort((a, b) => (a.score == null) - (b.score == null) || (a.p.left === 0) - (b.p.left === 0) || (a.score ?? 0) - (b.score ?? 0))
+      .map((o) => ({
+        id: o.p.id,
+        name: o.p.name,
+        fits: o.score != null,
+        usedBy: o.p.left > 0 ? [] : [...users.get(o.p)].filter((l) => l !== line.label),
+      }));
+    result.set(line.id, {
+      picks: picks.map(({ p, count }) => ({ id: p.id, name: p.name, count })),
+      short: owned.has(line.slot.category) ? line.qty - units.length : 0,
+      options,
+      pinned: pinnedLines.has(line.id),
+    });
   }
 
   return {
@@ -69,6 +143,8 @@ const UNIT_NAMES = {
   'biz-shirts': 'Smart shirt',
   'bottom-shorts': 'Shorts',
   'bottom-trousers': 'Trousers',
+  'eve-top': 'Evening shirt',
+  'eve-bottom': 'Chinos',
   midlayer: 'Jumper',
   'rain-jacket': 'Rain jacket',
   'wind-jacket': 'Wind jacket',
@@ -113,6 +189,9 @@ export function planRotation(list, days) {
   const bottoms = byRole('bottom');
   const layers = byRole('layer');
   const outers = byRole('outer');
+  const eveTops = byRole('eve-top');
+  const eveBottoms = byRole('eve-bottom');
+  const eveDays = new Set(eveTops.length || eveBottoms.length ? list.eveningDays || [] : []);
   let overWears = 0;
 
   const plan = days.map((d, i) => {
@@ -126,11 +205,14 @@ export function planRotation(list, days) {
       u.lineId === 'coat' ? coolDay || isRainy(d) || isSnowy(d)
         : u.lineId === 'rain-jacket' ? isRainy(d)
           : (d.wind ?? 0) >= T.windKmh);
+    // The second outfit of the day, on the evenings you change.
+    const evening = eveDays.has(i + 1) ? { top: pick(eveTops, {}, i), bottom: pick(eveBottoms, {}, i) } : null;
     const wash = list.washDays.includes(i + 1);
     if (top?.over) overWears++;
     if (bottom?.over) overWears++;
-    if (wash) for (const u of [...tops, ...bottoms, ...layers]) u.wears = 0;
-    return { date: d.date, band, top, bottom, layer, outer: outerUnit ? { name: outerUnit.name } : null, wash };
+    if (evening?.top?.over) overWears++;
+    if (wash) for (const u of [...tops, ...bottoms, ...layers, ...eveTops, ...eveBottoms]) u.wears = 0;
+    return { date: d.date, band, top, bottom, layer, outer: outerUnit ? { name: outerUnit.name } : null, evening, wash };
   });
 
   return { days: plan, overWears };

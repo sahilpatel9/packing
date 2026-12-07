@@ -1,15 +1,19 @@
 // The results column: weather strip, packing checklist and day-by-day outfits.
 
-import { bandLabel } from '../catalog.js';
+import { bandLabel, COLOURS, CATEGORIES, DEFAULT_EVENINGS } from '../catalog.js';
 import { buildPackingList, isSnowy } from '../rules.js';
 import { matchInventory, planRotation } from '../rotation.js';
 import { state, currentTrip, upsertTrip } from '../state.js';
 import { $, esc, plural, fmtTemp, fmtDate, tripTitle, toast } from './dom.js';
 
 export function computeList(trip) {
-  const list = buildPackingList({ ...trip, elevation: trip.place.elevation }, trip.days);
-  return matchInventory(list, state.inventory);
+  // A trip saved before evening outfits existed gets the default, like a new one.
+  const list = buildPackingList({ ...trip, evenings: trip.evenings ?? DEFAULT_EVENINGS, elevation: trip.place.elevation }, trip.days);
+  return matchInventory(list, state.inventory, trip.pins || {});
 }
+
+// The pick whose swap choices are showing: { line, item }. One at a time.
+let swapping = null;
 
 export function packedCount(trip) {
   const items = computeList(trip).sections.flatMap((s) => s.items);
@@ -76,9 +80,39 @@ function gist(s, unit) {
   return parts.join(' ');
 }
 
+const dot = (id) => {
+  const colour = COLOURS.find((c) => c.id === state.inventory.find((x) => x.id === id)?.colour);
+  return `<span class="dot${colour ? '' : ' none'}"${colour ? ` style="background:${colour.hex}"` : ''}></span>`;
+};
+
+// The other clothes that could go on this line in place of one pick.
+function swapPanel(it, pick) {
+  const option = (o) => `<li><button type="button" class="option" data-use="${esc(o.id)}">${dot(o.id)}<span>${esc(o.name)}</span>${
+    o.usedBy.length ? `<span class="note">moves it from ${esc(o.usedBy.join(' and ').toLowerCase())}</span>` : ''}</button></li>`;
+  // Swapping a piece for another of the very same item would change nothing.
+  const options = it.options.filter((o) => o.id !== pick.id);
+  const fits = options.filter((o) => o.fits);
+  const rest = options.filter((o) => !o.fits);
+  const group = CATEGORIES.find((c) => c.id === it.slot.category)?.label.toLowerCase() || 'clothes';
+  return `<div class="swap-panel" data-line="${esc(it.id)}" data-out="${esc(pick.id)}">
+    <p class="swap-title">Swap ${esc(pick.name)} for</p>
+    ${options.length ? `<div class="swap-list">
+      ${fits.length ? `<ul>${fits.map(option).join('')}</ul>` : ''}
+      ${rest.length ? `<p class="why">${fits.length ? 'Or' : 'Nothing else suits this trip, but you can use'} any of your other ${esc(group)}</p><ul>${rest.map(option).join('')}</ul>` : ''}
+    </div>` : '<p class="why">You own nothing else that could go here. Add more under My clothes.</p>'}
+    <button type="button" class="link" data-swap-close>Keep ${esc(pick.name)}</button>
+  </div>`;
+}
+
 function line(it, checked) {
-  const own = it.picks?.length
-    ? `<span class="own">From your clothes: ${esc(it.picks.map((p) => (p.count > 1 ? `${p.name} ×${p.count}` : p.name)).join(', '))}</span>` : '';
+  const open = swapping && swapping.line === it.id ? it.picks?.find((p) => p.id === swapping.item) : null;
+  const own = it.picks?.length ? `<div class="picks">
+      <p class="own">From your clothes${it.pinned ? ', with your swaps' : ''}</p>
+      <ul>${it.picks.map((p) => `<li class="pick">${dot(p.id)}<span>${esc(p.name)}${p.count > 1 ? ` ×${p.count}` : ''}</span>
+        <button type="button" class="swap" data-swap="${esc(p.id)}" data-line="${esc(it.id)}" aria-expanded="${open?.id === p.id}" aria-label="Swap ${esc(p.name)}">Swap</button></li>`).join('')}</ul>
+      ${open ? swapPanel(it, open) : ''}
+      ${it.pinned ? `<button type="button" class="link" data-unpin="${esc(it.id)}">Go back to the suggested picks</button>` : ''}
+    </div>` : '';
   const have = it.qty - (it.short || 0);
   const short = it.short > 0
     ? `<span class="short">You own ${have} that ${have === 1 ? 'suits' : 'suit'}, so you are ${it.short} short. Wash more often or pack something else.</span>` : '';
@@ -86,8 +120,9 @@ function line(it, checked) {
     <label>
       <input type="checkbox" data-item="${esc(it.id)}"${checked ? ' checked' : ''}>
       <span class="qty">${it.qty}</span>
-      <span class="what"><span class="name">${esc(it.label)}</span><span class="why">${esc(it.why)}</span>${own}${short}</span>
+      <span class="what"><span class="name">${esc(it.label)}</span><span class="why">${esc(it.why)}</span>${short}</span>
     </label>
+    ${own}
   </li>`;
 }
 
@@ -96,8 +131,9 @@ const bagCount = (items, trip) => `${items.filter((it) => trip.checked?.[it.id])
 const wearText = (p) => (p ? `${esc(p.name)}${p.wear > 1 ? ` <span class="again">wear ${p.wear}</span>` : ''}` : '');
 
 function rotationTable(plan, days, unit) {
+  const evenings = plan.some((d) => d.evening);
   return `<table class="rota stack">
-    <thead><tr><th>Day</th><th>Weather</th><th>Top</th><th>Bottom</th><th>Layers</th></tr></thead>
+    <thead><tr><th>Day</th><th>Weather</th><th>Top</th><th>Bottom</th><th>Layers</th>${evenings ? '<th>Evening</th>' : ''}</tr></thead>
     <tbody>${plan.map((d, i) => {
       const day = days[i];
       const layers = [d.layer?.name, d.outer?.name].filter(Boolean).map(esc).join(', ');
@@ -107,6 +143,7 @@ function rotationTable(plan, days, unit) {
         <td data-l="Top">${wearText(d.top)}</td>
         <td data-l="Bottom">${wearText(d.bottom)}</td>
         <td data-l="Layers">${layers}</td>
+        ${evenings ? `<td data-l="Evening">${d.evening ? [d.evening.top?.name, d.evening.bottom?.name].filter(Boolean).map(esc).join(', ') : ''}</td>` : ''}
       </tr>`;
     }).join('')}</tbody>
   </table>`;
@@ -174,7 +211,7 @@ export function renderResults() {
 
     <section aria-labelledby="rota-title">
       <div class="head-row"><h2 id="rota-title">What to wear each day</h2></div>
-      <p class="hint">One way to rotate what you pack so nothing is worn past its limit between washes. Swap in smart or activity clothes on the days you need them.</p>
+      <p class="hint">One way to rotate what you pack so nothing is worn past its limit between washes.${rotation.days.some((d) => d.evening) ? ' The evening outfits are spread through the trip: wear them on whichever evenings suit.' : ''} Use activity clothes on the days you need them.</p>
       ${rotationTable(rotation.days, trip.days, unit)}
     </section>`;
 }
@@ -207,6 +244,55 @@ export function initResults() {
     const bag = box.closest('[data-bag]');
     if (bag) bag.querySelector('.bag-count').textContent = `${bag.querySelectorAll('input[data-item]:checked').length} of ${bag.querySelectorAll('input[data-item]').length} packed`;
     document.dispatchEvent(new CustomEvent('packed-changed'));
+  });
+  root.addEventListener('click', (e) => {
+    const trip = currentTrip();
+    if (!trip) return;
+    const swap = e.target.closest('[data-swap]');
+    const use = e.target.closest('[data-use]');
+    const unpin = e.target.closest('[data-unpin]');
+    const close = e.target.closest('[data-swap-close]');
+    if (!swap && !use && !unpin && !close) return;
+    // After the list is redrawn, put keyboard focus back where the person was working.
+    let focus = null;
+    if (swap) {
+      const same = swapping && swapping.line === swap.dataset.line && swapping.item === swap.dataset.swap;
+      swapping = same ? null : { line: swap.dataset.line, item: swap.dataset.swap };
+      focus = same ? { line: swap.dataset.line, item: swap.dataset.swap } : { panel: true };
+      renderResults();
+    } else if (close) {
+      focus = swapping;
+      swapping = null;
+      renderResults();
+    } else if (use) {
+      const panel = use.closest('.swap-panel');
+      const row = computeList(trip).sections.flatMap((s) => s.items).find((it) => it.id === panel.dataset.line);
+      if (!row) return;
+      // The whole line as it stands, with that one piece exchanged.
+      const units = row.picks.flatMap((p) => Array(p.count).fill(p.id));
+      units[units.indexOf(panel.dataset.out)] = use.dataset.use;
+      focus = { line: row.id, item: use.dataset.use };
+      swapping = null;
+      upsertTrip({ ...trip, pins: { ...trip.pins, [row.id]: units } });
+      toast(`Swapped in ${use.querySelector('span:not(.dot)').textContent}.`);
+    } else {
+      const pins = { ...trip.pins };
+      delete pins[unpin.dataset.unpin];
+      focus = { line: unpin.dataset.unpin };
+      swapping = null;
+      upsertTrip({ ...trip, pins });
+    }
+    const target = focus?.panel ? root.querySelector('.swap-panel button')
+      : focus?.item ? root.querySelector(`[data-swap="${CSS.escape(focus.item)}"][data-line="${CSS.escape(focus.line)}"]`)
+        : focus ? root.querySelector(`input[data-item="${CSS.escape(focus.line)}"]`) : null;
+    target?.focus({ preventScroll: true });
+  });
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !swapping) return;
+    const was = swapping;
+    swapping = null;
+    renderResults();
+    root.querySelector(`[data-swap="${CSS.escape(was.item)}"][data-line="${CSS.escape(was.line)}"]`)?.focus({ preventScroll: true });
   });
   root.addEventListener('click', async (e) => {
     if (!e.target.closest('#copy-list')) return;

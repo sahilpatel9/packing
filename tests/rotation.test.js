@@ -45,7 +45,7 @@ test('inventory fills lines with named items and flags a shortfall', () => {
   const need = findItem(list, 'top-short').qty;
   const matched = matchInventory(list, [inv('White tee', 'top', 'light', ['casual'], 2), inv('Navy tee', 'top', 'light')]);
   const line = findItem(matched, 'top-short');
-  equal(line.picks, [{ name: 'White tee', count: 2 }, { name: 'Navy tee', count: 1 }]);
+  equal(line.picks, [{ id: 'White tee', name: 'White tee', count: 2 }, { id: 'Navy tee', name: 'Navy tee', count: 1 }]);
   equal(line.short, need - 3);
   assert(line.short > 0, 'six hot days need more than three tees');
 });
@@ -61,13 +61,13 @@ test('smart shirts go to meetings before casual lines can take them', () => {
   const days = makeDays(4);
   const list = buildPackingList(trip({ activities: { business: 2 } }), days);
   const matched = matchInventory(list, [inv('Oxford shirt', 'top', 'mid', ['smart'], 2), inv('Grey tee', 'top', 'light')]);
-  equal(findItem(matched, 'biz-shirts').picks, [{ name: 'Oxford shirt', count: 2 }]);
+  equal(findItem(matched, 'biz-shirts').picks, [{ id: 'Oxford shirt', name: 'Oxford shirt', count: 2 }]);
 });
 
 test('a warm-only item is not offered for a hot-weather line', () => {
   const list = buildPackingList(trip(), makeDays(3, { feelsMax: 30, feelsMin: 22 }));
   const matched = matchInventory(list, [inv('Wool trousers', 'bottom', 'warm'), inv('Linen shorts', 'bottom', 'light')]);
-  equal(findItem(matched, 'bottom-shorts').picks, [{ name: 'Linen shorts', count: 1 }]);
+  equal(findItem(matched, 'bottom-shorts').picks, [{ id: 'Linen shorts', name: 'Linen shorts', count: 1 }]);
 });
 
 test('rotation uses the names of your own clothes', () => {
