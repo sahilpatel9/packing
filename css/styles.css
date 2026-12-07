@@ -89,7 +89,10 @@ main { padding: clamp(20px, 3vw, 40px) max(4vw, 16px) 96px; }
   background: var(--surface);
   box-shadow: 0 1px 2px rgb(15 40 80 / 0.04), 0 16px 36px -20px rgb(15 60 130 / 0.28);
 }
-.ticket h1 { font-size: 22px; }
+.ticket h1, .ticket h2 { font-size: 22px; }
+.ticket h2 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+.ticket:has(> h2) { gap: 14px; }
+.side { display: grid; gap: 18px; min-width: 0; }
 
 .field { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .field.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; }
@@ -107,6 +110,16 @@ input[type='text'], input[type='search'], input[type='date'], input[type='number
 }
 input:hover, select:hover { border-color: var(--rule-strong); }
 input[type='number'] { width: 66px; text-align: right; font-variant-numeric: tabular-nums; }
+.field.two input[type='number'] { width: 100%; text-align: left; }
+select:disabled { color: var(--muted); opacity: 0.7; }
+
+/* A colour dot: inside the colour field, and beside each item's details. */
+.dot { display: inline-block; flex: none; width: 12px; height: 12px; border: 1px solid var(--rule-strong); border-radius: 50%; }
+.dot.none { background: none; border-style: dashed; }
+.with-dot { position: relative; }
+.with-dot .dot { position: absolute; left: 13px; top: 50%; translate: 0 -50%; pointer-events: none; }
+.with-dot select { padding-left: 34px; }
+.why .dot { margin-right: 7px; vertical-align: -1px; }
 
 input[type='checkbox'] {
   -webkit-appearance: none; appearance: none;
@@ -154,6 +167,12 @@ button.link { padding: 6px 0; border: 0; background: none; color: var(--accent-d
 button.link:hover { text-decoration-color: currentColor; }
 button.quiet { min-height: 34px; padding: 6px 14px; border: 0; border-radius: 999px; background: var(--tint); color: var(--accent-deep); font: inherit; font-size: 13.5px; font-weight: 550; white-space: nowrap; cursor: pointer; }
 button.quiet:hover { background: color-mix(in srgb, var(--tint) 80%, var(--accent)); }
+button.secondary { width: 100%; min-height: 46px; border: 0; border-radius: 13px; background: var(--tint); color: var(--accent-deep); font: inherit; font-weight: 600; letter-spacing: -0.01em; cursor: pointer; }
+button.secondary:hover { background: color-mix(in srgb, var(--tint) 80%, var(--accent)); }
+
+.report { display: grid; gap: 6px; justify-items: start; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 14.5px; }
+.report strong { font-weight: 600; }
+.report ul { display: grid; gap: 4px; padding-left: 18px; color: var(--muted); font-size: 13.5px; list-style: disc; overflow-wrap: anywhere; }
 
 /* ---- Results */
 .results { min-width: 0; }
@@ -191,6 +210,14 @@ p.empty { padding-top: 12px; }
 .head-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 12px; }
 .head-row h2 { font-size: 24px; font-weight: 550; letter-spacing: -0.03em; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+
+/* Search and filters above the clothes list. */
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.filters input[type='search'] { grid-column: 1 / -1; background: var(--surface); border-color: var(--rule); }
+.filters select { min-height: 38px; padding: 6px 10px; background: var(--surface); border-color: var(--rule); font-size: 14.5px; }
+.filters select.on { border-color: var(--accent); background: var(--tint); color: var(--accent-deep); font-weight: 550; }
+.filter-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-bottom: 14px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.empty button.link { font-size: inherit; padding: 0; }
 
 .groups { columns: 2 300px; column-gap: 48px; }
 .group { break-inside: avoid; margin-bottom: 30px; }

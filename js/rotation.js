@@ -1,7 +1,7 @@
 // Fills packing-list lines with clothes you own, and plans what to wear each day.
 // Pure functions only.
 
-import { bandFor, THRESHOLDS as T } from './catalog.js';
+import { bandFor, effectiveTags, THRESHOLDS as T } from './catalog.js';
 import { isRainy, isSnowy, needsLayer } from './rules.js';
 
 // Returns a copy of the list where each line that maps to clothing carries:
@@ -16,16 +16,26 @@ export function matchInventory(list, inventory) {
   const result = new Map();
 
   for (const line of order) {
-    const { category, warmth, tags = [], prefer = [] } = line.slot;
+    const { category, kinds, warmth, tags = [], prefer = [], materials = [], avoid = [] } = line.slot;
     const candidates = pool
       .filter((p) => p.left > 0 && p.category === category)
-      .filter((p) => !warmth || !p.warmth || warmth.includes(p.warmth))
-      .filter((p) => tags.every((t) => p.tags.includes(t)))
-      .map((p) => {
-        let score = warmth && p.warmth ? warmth.indexOf(p.warmth) * 10 : 0;
-        score -= prefer.filter((t) => p.tags.includes(t)).length * 5;
-        if (!tags.includes('smart') && p.tags.includes('smart')) score += 3;
-        return { p, score };
+      .map((p) => ({ p, kindMatch: Boolean(kinds && p.kind && kinds.includes(p.kind)), tags: effectiveTags(p) }))
+      // An item that says what it is must be the right kind of thing (jeans never fill a shorts line).
+      .filter((c) => !kinds || !c.p.kind || c.kindMatch)
+      // One that does not say is judged on warmth instead.
+      .filter((c) => c.kindMatch || !warmth || !c.p.warmth || warmth.includes(c.p.warmth))
+      .filter((c) => tags.every((t) => c.tags.includes(t)))
+      .map((c) => {
+        const at = warmth && c.p.warmth ? warmth.indexOf(c.p.warmth) : 0;
+        let score = (at < 0 ? warmth.length : at) * 10;
+        if (c.kindMatch) score -= 20 - kinds.indexOf(c.p.kind); // kinds are listed best first
+        score -= prefer.filter((t) => c.tags.includes(t)).length * 5;
+        // Earlier in the list is the stronger preference (quick-dry outranks cool when sink-washing).
+        const fabric = materials.indexOf(c.p.material);
+        if (fabric >= 0) score -= Math.max(2, 4 - fabric * 0.5);
+        if (avoid.includes(c.p.material)) score += 6;
+        if (!tags.includes('smart') && c.tags.includes('smart')) score += 3;
+        return { p: c.p, score };
       })
       .sort((a, b) => a.score - b.score);
 

@@ -27,6 +27,95 @@ export const TAGS = [
   { id: 'waterproof', label: 'Waterproof' },
 ];
 
+export const COLOURS = [
+  { id: 'black', label: 'Black', hex: '#1b1d22' },
+  { id: 'white', label: 'White', hex: '#ffffff' },
+  { id: 'grey', label: 'Grey', hex: '#9aa1ab' },
+  { id: 'navy', label: 'Navy', hex: '#1f2f57' },
+  { id: 'blue', label: 'Blue', hex: '#3b82f6' },
+  { id: 'green', label: 'Green', hex: '#3f9d63' },
+  { id: 'brown', label: 'Brown', hex: '#7a5136' },
+  { id: 'beige', label: 'Beige', hex: '#d9c7a8' },
+  { id: 'red', label: 'Red', hex: '#d64545' },
+  { id: 'pink', label: 'Pink', hex: '#ee8fb1' },
+  { id: 'purple', label: 'Purple', hex: '#8457c9' },
+  { id: 'yellow', label: 'Yellow', hex: '#f0c63b' },
+  { id: 'orange', label: 'Orange', hex: '#ee8a3a' },
+  { id: 'multi', label: 'Multicolour', hex: 'conic-gradient(#d64545, #f0c63b, #3f9d63, #3b82f6, #8457c9, #d64545)' },
+];
+
+export const MATERIALS = [
+  { id: 'cotton', label: 'Cotton' },
+  { id: 'linen', label: 'Linen' },
+  { id: 'wool', label: 'Wool or merino' },
+  { id: 'denim', label: 'Denim' },
+  { id: 'synthetic', label: 'Synthetic, quick-dry' },
+  { id: 'fleece', label: 'Fleece' },
+  { id: 'down', label: 'Down' },
+  { id: 'leather', label: 'Leather' },
+];
+
+// What an item is within its type. `implies` are "good for" tags the kind carries by nature.
+export const KINDS = {
+  top: [
+    { id: 'tshirt', label: 'T-shirt' },
+    { id: 'polo', label: 'Polo shirt' },
+    { id: 'shirt', label: 'Shirt' },
+    { id: 'longsleeve', label: 'Long-sleeve top' },
+    { id: 'tank', label: 'Vest or tank top' },
+  ],
+  bottom: [
+    { id: 'jeans', label: 'Jeans' },
+    { id: 'trousers', label: 'Trousers or chinos' },
+    { id: 'shorts', label: 'Shorts' },
+    { id: 'skirt', label: 'Skirt' },
+    { id: 'leggings', label: 'Leggings' },
+  ],
+  midlayer: [
+    { id: 'jumper', label: 'Jumper or sweater' },
+    { id: 'cardigan', label: 'Cardigan' },
+    { id: 'hoodie', label: 'Hoodie' },
+    { id: 'fleecetop', label: 'Fleece' },
+    { id: 'overshirt', label: 'Overshirt' },
+  ],
+  outerwear: [
+    { id: 'rainjacket', label: 'Rain jacket', implies: ['waterproof'] },
+    { id: 'lightjacket', label: 'Light jacket' },
+    { id: 'coat', label: 'Coat' },
+    { id: 'puffer', label: 'Puffer or down jacket' },
+    { id: 'blazer', label: 'Blazer', implies: ['smart'] },
+  ],
+  shoes: [
+    { id: 'trainers', label: 'Trainers', implies: ['active'] },
+    { id: 'everyday', label: 'Everyday shoes' },
+    { id: 'boots', label: 'Boots' },
+    { id: 'sandals', label: 'Sandals' },
+    { id: 'smartshoes', label: 'Smart shoes', implies: ['smart'] },
+    { id: 'hikingboots', label: 'Hiking boots', implies: ['active'] },
+  ],
+  activewear: [
+    { id: 'activetop', label: 'Sports top', implies: ['active'] },
+    { id: 'activebottom', label: 'Sports shorts or leggings', implies: ['active'] },
+  ],
+  swimwear: [
+    { id: 'swimshorts', label: 'Swim shorts' },
+    { id: 'swimsuit', label: 'Swimsuit or bikini' },
+  ],
+  accessory: [
+    { id: 'hat', label: 'Hat' },
+    { id: 'gloves', label: 'Gloves' },
+    { id: 'scarf', label: 'Scarf' },
+    { id: 'belt', label: 'Belt' },
+    { id: 'bag', label: 'Bag' },
+    { id: 'sunglasses', label: 'Sunglasses' },
+  ],
+};
+
+export const kindsFor = (category) => KINDS[category] || [];
+export const findKind = (category, id) => kindsFor(category).find((k) => k.id === id) || null;
+// The tags an item counts as having: its own, plus any its kind implies.
+export const effectiveTags = (item) => [...new Set([...(item.tags || []), ...(findKind(item.category, item.kind)?.implies || [])])];
+
 export const TRIP_TYPES = [
   { id: 'city', label: 'City break' },
   { id: 'beach', label: 'Beach' },

@@ -1,5 +1,7 @@
 // Everything is kept in this browser's localStorage. Export gives a backup file.
 
+import { COLOURS, MATERIALS, findKind } from './catalog.js';
+
 const KEYS = { inventory: 'packing.inventory', trips: 'packing.trips', prefs: 'packing.prefs' };
 const DEFAULT_PREFS = { unit: 'C', theme: 'light' }; // theme: 'light' or 'dark'
 
@@ -49,6 +51,9 @@ export function parseBackup(text) {
       id: typeof it.id === 'string' ? it.id : uid(),
       name: it.name.slice(0, 80),
       category: it.category,
+      kind: findKind(it.category, it.kind) ? it.kind : '',
+      colour: COLOURS.some((c) => c.id === it.colour) ? it.colour : '',
+      material: MATERIALS.some((m) => m.id === it.material) ? it.material : '',
       warmth: ['light', 'mid', 'warm'].includes(it.warmth) ? it.warmth : 'mid',
       tags: Array.isArray(it.tags) ? it.tags.filter((t) => typeof t === 'string') : [],
       qty: Math.max(1, Math.min(99, Math.floor(Number(it.qty) || 1))),

@@ -91,6 +91,13 @@ export function buildPackingList(trip, days) {
   };
   const notes = [];
 
+  // Fabric leanings for everyday clothes: quick to dry for sink washing, cool in heat, warm in cold.
+  // Used only to choose between clothes you own; they never change quantities.
+  const fabrics = { materials: [], avoid: [] };
+  if (washing && trip.laundry.mode === 'sink') { fabrics.materials.push('synthetic', 'wool'); fabrics.avoid.push('denim'); }
+  if (w.band === 'hot' || w.band === 'warm') fabrics.materials.push('linen', 'cotton');
+  if (w.coldDays) fabrics.materials.push('wool', 'fleece');
+
   // ---- Tops
   const biz = act.business ? perCycle(Math.min(act.business, n)) : 0;
   const casualDays = Math.max(1, cycle - biz);
@@ -101,10 +108,10 @@ export function buildPackingList(trip, days) {
   const longWears = TOP_WEARS.long[rewear];
   add('clothes', 'top-short', 'T-shirts or short-sleeve tops', Math.ceil(shortDays / shortWears),
     `${plural(w.bands.hot + w.bands.warm + w.bands.mild, 'mild-to-hot day')}; ${cycleWhy}`,
-    { role: 'top', kind: 'short', wears: shortWears, slot: { category: 'top', warmth: ['light', 'mid'] } });
+    { role: 'top', kind: 'short', wears: shortWears, slot: { category: 'top', kinds: ['tshirt', 'polo', 'tank', 'shirt'], warmth: ['light', 'mid'], ...fabrics } });
   add('clothes', 'top-long', 'Long-sleeve tops', Math.ceil(longDays / longWears),
     `${plural(w.bands.mild + w.bands.cool + w.coldDays, 'mild-to-cold day')}; ${cycleWhy}`,
-    { role: 'top', kind: 'long', wears: longWears, slot: { category: 'top', warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'warm', 'light'] } });
+    { role: 'top', kind: 'long', wears: longWears, slot: { category: 'top', kinds: ['longsleeve', 'shirt'], warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'warm', 'light'], ...fabrics } });
 
   // ---- Bottoms
   let bottomWears = BOTTOM_WEARS[rewear];
@@ -120,13 +127,13 @@ export function buildPackingList(trip, days) {
     shorts = shortsShare > 0.6 ? 1 : 0;
   }
   add('clothes', 'bottom-shorts', 'Shorts', shorts, `${plural(w.bands.hot + w.bands.warm, 'warm or hot day')}`,
-    { role: 'bottom', kind: 'shorts', wears: bottomWears, slot: { category: 'bottom', warmth: ['light'] } });
+    { role: 'bottom', kind: 'shorts', wears: bottomWears, slot: { category: 'bottom', kinds: ['shorts', 'skirt'], warmth: ['light'], ...fabrics } });
   add('clothes', 'bottom-trousers', w.coldDays ? 'Warm trousers' : 'Trousers or jeans', bottoms - shorts,
     `each pair is good for about ${plural(bottomWears, 'wear')}`,
-    { role: 'bottom', kind: 'trousers', wears: bottomWears, slot: { category: 'bottom', warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'light', 'warm'] } });
+    { role: 'bottom', kind: 'trousers', wears: bottomWears, slot: { category: 'bottom', kinds: ['jeans', 'trousers', 'leggings'], warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'light', 'warm'], ...fabrics } });
 
-  add('clothes', 'underwear', 'Underwear', cycle + 1, `one a day plus a spare; ${cycleWhy}`, { slot: { category: 'underwear' } });
-  add('clothes', 'socks', 'Pairs of socks', cycle + 1, `one a day plus a spare`, { slot: { category: 'socks' } });
+  add('clothes', 'underwear', 'Underwear', cycle + 1, `one a day plus a spare; ${cycleWhy}`, { slot: { category: 'underwear', ...fabrics } });
+  add('clothes', 'socks', 'Pairs of socks', cycle + 1, `one a day plus a spare`, { slot: { category: 'socks', ...fabrics } });
   add('clothes', 'sleepwear', 'Sleepwear', Math.ceil(cycle / 4), 'one set lasts about four nights', { slot: { category: 'sleepwear' } });
 
   // ---- Layers and outerwear
@@ -134,7 +141,7 @@ export function buildPackingList(trip, days) {
     add('layers', 'midlayer', w.coldDays ? 'Warm jumper or fleece' : 'Light jumper or overshirt',
       clamp(Math.ceil(perCycle(w.layerDays) / 5), 1, 3),
       `${plural(w.layerDays, 'day')} with a cool daytime or chilly evening`,
-      { role: 'layer', slot: { category: 'midlayer', warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'light', 'warm'] } });
+      { role: 'layer', slot: { category: 'midlayer', warmth: w.coldDays ? ['warm', 'mid'] : ['mid', 'light', 'warm'], materials: w.coldDays ? ['wool', 'fleece'] : [] } });
   }
   const thermalDays = Math.max(w.bands.freezing, act.ski || 0);
   if (thermalDays > 0) {
@@ -146,40 +153,46 @@ export function buildPackingList(trip, days) {
   if (coat) {
     add('layers', 'coat', wet ? `${coat}, ideally waterproof` : coat, 1,
       `coldest day feels ${w.coldest}${wet ? ', and it may be wet' : ''}`,
-      { role: 'outer', slot: { category: 'outerwear', warmth: w.coldest === 'cool' ? ['mid', 'light', 'warm'] : ['warm', 'mid'], prefer: wet ? ['waterproof'] : [] } });
+      { role: 'outer', slot: {
+        category: 'outerwear',
+        kinds: w.coldest === 'cool' ? ['lightjacket', 'coat', 'puffer', 'rainjacket'] : ['coat', 'puffer'],
+        warmth: w.coldest === 'cool' ? ['mid', 'light', 'warm'] : ['warm', 'mid'],
+        prefer: wet ? ['waterproof'] : [],
+        materials: w.coldest === 'cool' ? [] : ['down', 'wool'],
+      } });
   } else if (w.rainy > 0) {
     add('layers', 'rain-jacket', 'Light rain jacket', 1, `rain likely on ${plural(w.rainy, 'day')}`,
-      { role: 'outer', slot: { category: 'outerwear', warmth: ['light', 'mid'], tags: ['waterproof'] } });
+      { role: 'outer', slot: { category: 'outerwear', kinds: ['rainjacket', 'lightjacket'], warmth: ['light', 'mid'], tags: ['waterproof'] } });
   } else if (w.windy > 0) {
     add('layers', 'wind-jacket', 'Light windproof jacket', 1, `strong wind on ${plural(w.windy, 'day')}`,
-      { role: 'outer', slot: { category: 'outerwear', warmth: ['light', 'mid'] } });
+      { role: 'outer', slot: { category: 'outerwear', kinds: ['lightjacket', 'rainjacket'], warmth: ['light', 'mid'] } });
   }
 
   // ---- Shoes
   const mostlyWet = w.rainy * 2 >= n;
   add('shoes', 'shoes-everyday', mostlyWet ? 'Water-resistant everyday shoes' : 'Comfortable everyday shoes', 1,
     mostlyWet ? `rain likely on ${w.rainy} of ${plural(n, 'day')}` : 'for travelling and walking around',
-    { slot: { category: 'shoes', prefer: mostlyWet ? ['waterproof'] : ['casual'] } });
+    { slot: { category: 'shoes', kinds: mostlyWet ? ['boots', 'everyday', 'trainers'] : ['everyday', 'trainers', 'boots'], prefer: mostlyWet ? ['waterproof'] : ['casual'] } });
   if (w.snowy > 0) {
     add('shoes', 'shoes-snow', 'Insulated waterproof boots', 1, `snow likely on ${plural(w.snowy, 'day')}`,
-      { slot: { category: 'shoes', warmth: ['warm'], prefer: ['waterproof'] } });
+      { slot: { category: 'shoes', kinds: ['boots', 'hikingboots'], warmth: ['warm'], prefer: ['waterproof'] } });
   }
   if (w.bands.hot > 0 || trip.type === 'beach') {
     add('shoes', 'shoes-sandals', 'Sandals', 1, trip.type === 'beach' ? 'beach trip' : `${plural(w.bands.hot, 'hot day')}`,
-      { slot: { category: 'shoes', warmth: ['light'] } });
+      { slot: { category: 'shoes', kinds: ['sandals'], warmth: ['light'] } });
   }
   if (act.formal || act.business || act.nightlife) {
     add('shoes', 'shoes-smart', 'Smart shoes', 1, 'for meetings, dinners or nights out',
-      { slot: { category: 'shoes', tags: ['smart'] } });
+      { slot: { category: 'shoes', kinds: ['smartshoes', 'boots', 'everyday'], tags: ['smart'] } });
   }
 
   // ---- Activities
   if (act.business) {
     add('activity', 'biz-shirts', 'Smart shirts or tops', biz, `${plural(act.business, 'day')} of meetings, one fresh per day`,
-      { role: 'top', kind: 'smart', wears: 1, slot: { category: 'top', tags: ['smart'] } });
+      { role: 'top', kind: 'smart', wears: 1, slot: { category: 'top', kinds: ['shirt', 'polo', 'longsleeve'], tags: ['smart'] } });
     add('activity', 'biz-trousers', 'Smart trousers or suit', clamp(Math.ceil(biz / 3), 1, 2), 'worn about three times each',
-      { slot: { category: 'bottom', tags: ['smart'] } });
-    add('activity', 'biz-blazer', 'Blazer', 1, 'for meetings', { slot: { category: 'outerwear', tags: ['smart'] } });
+      { slot: { category: 'bottom', kinds: ['trousers', 'skirt'], tags: ['smart'] } });
+    add('activity', 'biz-blazer', 'Blazer', 1, 'for meetings', { slot: { category: 'outerwear', kinds: ['blazer'], tags: ['smart'] } });
   }
   if (act.formal) {
     add('activity', 'formal-outfit', 'Formal outfit', act.formal >= 3 ? 2 : 1, `${plural(act.formal, 'formal event')}`);
@@ -193,16 +206,16 @@ export function buildPackingList(trip, days) {
     add('activity', 'gym-kit', 'Workout sets (top, shorts, sports socks)', sets,
       washing ? `${plural(act.gym, 'session')}, washed between` : `${plural(act.gym, 'session')}, one set each`,
       { slot: { category: 'activewear' } });
-    add('activity', 'gym-shoes', 'Trainers', 1, 'for the gym or running', { slot: { category: 'shoes', tags: ['active'] } });
+    add('activity', 'gym-shoes', 'Trainers', 1, 'for the gym or running', { slot: { category: 'shoes', kinds: ['trainers'], tags: ['active'] } });
   }
   if (act.hiking) {
     const hikes = perCycle(Math.min(act.hiking, n));
     add('activity', 'hike-tops', 'Quick-dry hiking tops', hikes, `${plural(act.hiking, 'day')} of hiking`,
-      { slot: { category: 'activewear', prefer: ['active'] } });
+      { slot: { category: 'activewear', kinds: ['activetop'], prefer: ['active'], materials: ['synthetic', 'wool'] } });
     add('activity', 'hike-trousers', 'Hiking trousers or shorts', hikes > 3 ? 2 : 1, 'fine to re-wear on the trail');
     add('activity', 'hike-socks', 'Pairs of hiking socks', hikes, 'a dry pair for each hike');
     add('activity', 'hike-boots', 'Hiking boots or trail shoes', 1, 'for uneven ground',
-      { slot: { category: 'shoes', tags: ['active'], prefer: ['waterproof'] } });
+      { slot: { category: 'shoes', kinds: ['hikingboots', 'trainers'], tags: ['active'], prefer: ['waterproof'] } });
     add('activity', 'hike-pack', 'Daypack and water bottle', 1, 'for carrying layers, water and food');
   }
   const swimDays = act.swim || (trip.type === 'beach' ? n : 0);

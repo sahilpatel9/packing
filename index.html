@@ -105,35 +105,65 @@ document.documentElement.dataset.theme = theme;
 
   <!-- My clothes -->
   <section id="view-clothes" class="plan" hidden>
-    <form id="item-form" class="ticket" novalidate>
-      <h1 id="item-form-title">Add clothes</h1>
-      <div class="field">
-        <label for="item-name">What is it?</label>
-        <input id="item-name" type="text" maxlength="80" placeholder="Navy merino jumper" required>
-      </div>
-      <div class="field two">
-        <div>
-          <label for="item-category">Type</label>
-          <select id="item-category"></select>
+    <div class="side">
+      <form id="item-form" class="ticket" novalidate>
+        <h1 id="item-form-title">Add clothes</h1>
+        <div class="field">
+          <label for="item-name">What is it?</label>
+          <input id="item-name" type="text" maxlength="80" placeholder="Navy merino jumper" required>
         </div>
-        <div>
-          <label for="item-warmth">Warmth</label>
-          <select id="item-warmth"></select>
+        <div class="field two">
+          <div>
+            <label for="item-category">Type</label>
+            <select id="item-category"></select>
+          </div>
+          <div>
+            <label for="item-kind">Kind</label>
+            <select id="item-kind"></select>
+          </div>
         </div>
-      </div>
-      <fieldset class="field">
-        <legend>Good for</legend>
-        <div class="chips" id="item-tags"></div>
-      </fieldset>
-      <div class="field">
-        <label class="inline" for="item-qty">How many you own <input id="item-qty" type="number" min="1" max="99" value="1" inputmode="numeric"></label>
-      </div>
-      <p class="error" id="item-error" role="alert" hidden></p>
-      <div class="actions">
-        <button type="submit" class="primary" id="item-save">Add to my clothes</button>
-        <button type="button" class="link" id="item-cancel" hidden>Cancel</button>
-      </div>
-    </form>
+        <div class="field two">
+          <div>
+            <label for="item-colour">Colour</label>
+            <div class="with-dot"><span class="dot" id="item-colour-dot"></span><select id="item-colour"></select></div>
+          </div>
+          <div>
+            <label for="item-material">Material</label>
+            <select id="item-material"></select>
+          </div>
+        </div>
+        <div class="field two">
+          <div>
+            <label for="item-warmth">Warmth</label>
+            <select id="item-warmth"></select>
+          </div>
+          <div>
+            <label for="item-qty">How many you own</label>
+            <input id="item-qty" type="number" min="1" max="99" value="1" inputmode="numeric">
+          </div>
+        </div>
+        <fieldset class="field">
+          <legend>Good for</legend>
+          <div class="chips" id="item-tags"></div>
+        </fieldset>
+        <p class="error" id="item-error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="submit" class="primary" id="item-save">Add to my clothes</button>
+          <button type="button" class="link" id="item-cancel" hidden>Cancel</button>
+        </div>
+      </form>
+
+      <section class="ticket" aria-labelledby="import-title">
+        <h2 id="import-title">Add many at once</h2>
+        <p class="help">List your clothes in a Markdown file, as a table or as headings with bullets, and add the whole file in one go. Clothes you already have here are left alone.</p>
+        <div class="actions">
+          <button type="button" class="secondary" id="import-choose">Choose a Markdown file</button>
+          <button type="button" class="link" id="import-template">Download a starter file</button>
+        </div>
+        <input type="file" id="import-file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+        <div class="report" id="import-report" role="status" hidden></div>
+      </section>
+    </div>
 
     <div class="results">
       <div class="head-row">
@@ -144,6 +174,16 @@ document.documentElement.dataset.theme = theme;
           <input type="file" id="backup-file" accept="application/json,.json" hidden>
         </div>
       </div>
+      <div class="filters" id="clothes-filters" role="search" aria-label="Find clothes" hidden>
+        <input type="search" id="filter-text" placeholder="Search my clothes" aria-label="Search my clothes" autocomplete="off">
+        <select id="filter-category" data-filter="category" aria-label="Type"></select>
+        <select id="filter-kind" data-filter="kind" aria-label="Kind"></select>
+        <select id="filter-colour" data-filter="colour" aria-label="Colour"></select>
+        <select id="filter-material" data-filter="material" aria-label="Material"></select>
+        <select id="filter-warmth" data-filter="warmth" aria-label="Warmth"></select>
+        <select id="filter-tag" data-filter="tag" aria-label="Good for"></select>
+      </div>
+      <p class="filter-status" id="filter-status" hidden><span id="filter-count"></span> <button type="button" class="link" id="filter-clear">Clear filters</button></p>
       <div id="clothes-list"></div>
     </div>
   </section>
