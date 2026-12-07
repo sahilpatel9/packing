@@ -28,7 +28,7 @@ const SKY_WORDS = { sun: 'clear', cloud: 'cloudy', rain: 'rain', snow: 'snow', f
 const icon = (sky) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[sky] || ICONS.cloud}</svg>`;
 
 // Bar colour follows temperature: the one place the interface uses colour.
-const TEMP_STOPS = [[-10, [150, 200, 255]], [0, [96, 165, 250]], [8, [56, 189, 198]], [15, [110, 207, 151]], [22, [240, 200, 90]], [28, [244, 150, 74]], [35, [235, 87, 87]]];
+const TEMP_STOPS = [[-10, [222, 236, 255]], [0, [156, 204, 255]], [8, [98, 218, 224]], [15, [134, 226, 164]], [22, [246, 208, 98]], [28, [250, 160, 88]], [35, [245, 104, 100]]];
 function tempColor(c) {
   const t = Math.min(35, Math.max(-10, c));
   const i = Math.max(1, TEMP_STOPS.findIndex(([at]) => t <= at));

@@ -1,33 +1,33 @@
 /*
   Look: a clear morning sky. Pale blue ground that deepens toward the top of the
   page, white surfaces, deep navy ink, and one clear blue for everything you can
-  act on. The weather strip is a night-blue panel where bar colour is temperature.
+  act on. The weather strip is a deep blue panel where bar colour is temperature.
   One family, Instrument Sans. Headings are set tight and medium-weight, not bold.
 */
+/* Each colour is light-dark(light value, dark value). Dark mode is midnight blue, never black. */
 :root {
-  color-scheme: light dark;
-  --ground: light-dark(#eef5fc, #0a0f17);
-  --sky: light-dark(#d3e6fb, #101c30);
-  --surface: light-dark(#ffffff, #131a25);
-  --field: light-dark(#ecf3fb, #1b2432);
-  --track: light-dark(#dbe8f6, #19222f);
+  color-scheme: light;
+  --ground: light-dark(#eef5fc, #12203a);
+  --sky: light-dark(#d3e6fb, #1a2d4d);
+  --surface: light-dark(#ffffff, #1b2b47);
+  --field: light-dark(#ecf3fb, #24375a);
+  --track: light-dark(#dbe8f6, #213251);
   --ink: light-dark(#0f1828, #eef3fa);
-  --muted: light-dark(#566480, #93a2b9);
-  --rule: light-dark(#d8e3f0, #222c3b);
-  --rule-strong: light-dark(#b4c5da, #3a475b);
+  --muted: light-dark(#566480, #a6b5cd);
+  --rule: light-dark(#d8e3f0, #2d4166);
+  --rule-strong: light-dark(#b4c5da, #4a6190);
   --accent: light-dark(#1f6fe0, #7db8ff);
-  --on-accent: light-dark(#ffffff, #0a1422);
-  --accent-deep: light-dark(#0f4fa8, #a9d0ff);
-  --tint: light-dark(#d6e7fb, #1a2f4f);
-  --alert: light-dark(#c4321f, #ff8a7a);
-  --panel: linear-gradient(165deg, light-dark(#17305c, #16264a), light-dark(#0c1730, #0d1626));
+  --on-accent: light-dark(#ffffff, #0a1730);
+  --accent-deep: light-dark(#0f4fa8, #b3d5ff);
+  --tint: light-dark(#d6e7fb, #27457a);
+  --alert: light-dark(#c4321f, #ff9a8a);
+  --panel: linear-gradient(165deg, light-dark(#2257a8, #2c5391), light-dark(#15376f, #1e3a68));
   --panel-ink: #f3f7fc;
-  --panel-muted: #9fb0c9;
+  --panel-muted: #b4c4dc;
   --stripes: repeating-linear-gradient(135deg, #000 0 3px, transparent 3px 5.5px);
 }
 
-/* The header switch sets data-theme; without it the page follows the system. */
-:root[data-theme='light'] { color-scheme: light; }
+/* The page is light unless Dark is picked in the header; the system setting is not followed. */
 :root[data-theme='dark'] { color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -68,7 +68,7 @@ a:hover { text-decoration-color: currentColor; }
 }
 .units button { display: inline-flex; align-items: center; justify-content: center; padding: 6px 11px; }
 .top nav a:hover, .units button:hover { color: var(--ink); }
-.top nav a[aria-current], .units button[aria-pressed='true'] { background: light-dark(#ffffff, #2b3d5c); color: var(--accent-deep); box-shadow: 0 1px 2px rgb(15 40 80 / 0.14); }
+.top nav a[aria-current], .units button[aria-pressed='true'] { background: light-dark(#ffffff, #38538a); color: var(--accent-deep); box-shadow: 0 1px 2px rgb(15 40 80 / 0.14); }
 @media (max-width: 640px) {
   .top nav { order: 3; flex: 1 0 100%; }
   .top nav a { flex: 1; min-height: 38px; padding: 8px 6px; text-align: center; }
@@ -179,7 +179,7 @@ p.empty { padding-top: 12px; }
 .track .t { position: absolute; left: 0; right: 0; font-size: 13px; line-height: 17px; font-variant-numeric: tabular-nums; }
 .track .hi { font-weight: 600; }
 .track .lo { color: var(--panel-muted); }
-.wet { color: #9ccbff; font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+.wet { color: #c3deff; font-size: 11.5px; font-weight: 500; white-space: nowrap; }
 .washtag { display: inline-block; padding: 0 8px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 18px; white-space: nowrap; }
 .day .washtag { margin-top: 4px; }
 .key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 14px 0; color: var(--panel-muted); font-size: 12px; }

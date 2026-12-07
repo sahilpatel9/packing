@@ -21,16 +21,12 @@ function renderUnits() {
   for (const b of $$('[data-unit]')) b.setAttribute('aria-pressed', String(b.dataset.unit === state.prefs.unit));
 }
 
-// 'auto' follows the system; picking Light or Dark in the header overrides it.
-const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+// Light unless Dark is picked in the header. The system's dark setting is deliberately not followed.
 function renderTheme() {
-  const choice = state.prefs.theme;
-  const chosen = choice === 'light' || choice === 'dark';
-  const shown = chosen ? choice : systemDark.matches ? 'dark' : 'light';
-  document.documentElement.toggleAttribute('data-theme', chosen);
-  if (chosen) document.documentElement.dataset.theme = choice;
+  const shown = state.prefs.theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = shown;
   for (const b of $$('[data-theme-set]')) b.setAttribute('aria-pressed', String(b.dataset.themeSet === shown));
-  $('#theme-color').content = shown === 'dark' ? '#101c30' : '#d3e6fb';
+  $('#theme-color').content = shown === 'dark' ? '#1a2d4d' : '#d3e6fb';
 }
 
 function renderAll() {
@@ -42,9 +38,7 @@ function renderAll() {
 }
 
 for (const b of $$('[data-unit]')) b.addEventListener('click', () => setUnit(b.dataset.unit));
-for (const b of $$('[data-theme-set]')) b.addEventListener('click', () => setTheme(b.dataset.themeSet));
-systemDark.addEventListener('change', renderTheme);
-window.addEventListener('hashchange', showView);
+for (const b of $$('[data-theme-set]')) b.addEventListener('click', () => setTheme(b.dataset.themeSet));window.addEventListener('hashchange', showView);
 document.addEventListener('packed-changed', renderTrips);
 
 initTripForm();
