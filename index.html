@@ -15,6 +15,16 @@ try {
   if (JSON.parse(localStorage.getItem('packing.prefs') || '{}').theme === 'dark') theme = 'dark';
 } catch (e) {}
 document.documentElement.dataset.theme = theme;
+
+// Keeps all of the app's files in step after an update (see sw.js). The first time the worker
+// takes over, reload once so every file comes through it; after that it is already in charge.
+if ('serviceWorker' in navigator) {
+  var inCharge = navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+  if (!inCharge) {
+    navigator.serviceWorker.addEventListener('controllerchange', function () { location.reload(); }, { once: true });
+  }
+}
 </script>
 <meta name="apple-mobile-web-app-title" content="Packing">
 <link rel="preconnect" href="https://fonts.googleapis.com">
