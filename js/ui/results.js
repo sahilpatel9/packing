@@ -27,13 +27,24 @@ const ICONS = {
 const SKY_WORDS = { sun: 'clear', cloud: 'cloudy', rain: 'rain', snow: 'snow', fog: 'fog', storm: 'thunderstorms' };
 const icon = (sky) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[sky] || ICONS.cloud}</svg>`;
 
-// Each day hangs from the rail; its bar spans the day's low to high on a scale shared by the trip.
+// Bar colour follows temperature: the one place the interface uses colour.
+const TEMP_STOPS = [[-10, [150, 200, 255]], [0, [96, 165, 250]], [8, [56, 189, 198]], [15, [110, 207, 151]], [22, [240, 200, 90]], [28, [244, 150, 74]], [35, [235, 87, 87]]];
+function tempColor(c) {
+  const t = Math.min(35, Math.max(-10, c));
+  const i = Math.max(1, TEMP_STOPS.findIndex(([at]) => t <= at));
+  const [a, ca] = TEMP_STOPS[i - 1];
+  const [b, cb] = TEMP_STOPS[i];
+  const k = (t - a) / (b - a);
+  return `rgb(${ca.map((v, j) => Math.round(v + (cb[j] - v) * k)).join(' ')})`;
+}
+
+// One column per day; each bar spans that day's low to high on a scale shared by the trip.
 function rail(days, washDays, unit) {
   const TRACK = 96, GUTTER = 20;
   const hi = Math.max(...days.map((d) => d.tMax));
   const lo = Math.min(...days.map((d) => d.tMin));
   const span = Math.max(hi - lo, 1);
-  return `<div class="rail" role="list" aria-label="Weather for each day">${days.map((d, i) => {
+  return `<div class="weather"><div class="rail" role="list" aria-label="Weather for each day">${days.map((d, i) => {
     const top = GUTTER + ((hi - d.tMax) / span) * TRACK;
     const height = Math.max(6, ((d.tMax - d.tMin) / span) * TRACK);
     const rain = d.precipProb != null && d.precipProb >= 20 ? `${Math.round(d.precipProb)}%` : '';
@@ -45,13 +56,14 @@ function rail(days, washDays, unit) {
       ${icon(d.sky)}
       <div class="track" style="height:${TRACK + GUTTER * 2}px">
         <span class="t hi" style="top:${top - 19}px">${fmtTemp(d.tMax, unit)}</span>
-        <span class="bar" style="top:${top}px;height:${height}px"></span>
+        <span class="bar" style="top:${top}px;height:${height}px;background:linear-gradient(${tempColor(d.tMax)}, ${tempColor(d.tMin)})"></span>
         <span class="t lo" style="top:${top + height + 2}px">${fmtTemp(d.tMin, unit)}</span>
       </div>
       <span class="wet">${rain ? `${rain} ${wetWord}` : '&nbsp;'}</span>
       ${washDays.includes(i + 1) ? '<span class="washtag">Wash</span>' : ''}
     </div>`;
-  }).join('')}</div>`;
+  }).join('')}</div>
+  <p class="key"><span><i class="swatch forecast"></i>Forecast</span><span><i class="swatch typical"></i>Typical for the date, from the last 5 years</span></p></div>`;
 }
 
 function gist(s, unit) {
@@ -122,7 +134,6 @@ export function renderResults() {
       <p class="gist">${esc(gist(list.summary, unit))}</p>
     </header>
     ${rail(trip.days, list.washDays, unit)}
-    <p class="key"><span class="swatch forecast"></span> Forecast <span class="swatch typical"></span> Typical for the date, from the last 5 years</p>
     ${list.notes.length ? `<ul class="notes">${list.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
 
     <section aria-labelledby="list-title">
