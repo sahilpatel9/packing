@@ -131,88 +131,29 @@ if ('serviceWorker' in navigator) {
   </section>
 
   <!-- My clothes -->
-  <section id="view-clothes" class="plan" hidden>
-    <div class="side">
-      <form id="item-form" class="ticket" novalidate>
-        <h1 id="item-form-title">Add clothes</h1>
-        <div class="field">
-          <label for="item-name">What is it?</label>
-          <input id="item-name" type="text" maxlength="80" placeholder="Navy merino jumper" required>
-        </div>
-        <div class="field two">
-          <div>
-            <label for="item-category">Type</label>
-            <select id="item-category"></select>
-          </div>
-          <div>
-            <label for="item-kind">Kind</label>
-            <select id="item-kind"></select>
-          </div>
-        </div>
-        <div class="field two">
-          <div>
-            <label for="item-colour">Colour</label>
-            <div class="with-dot"><span class="dot" id="item-colour-dot"></span><select id="item-colour"></select></div>
-          </div>
-          <div>
-            <label for="item-material">Material</label>
-            <select id="item-material"></select>
-          </div>
-        </div>
-        <div class="field two">
-          <div>
-            <label for="item-warmth">Warmth</label>
-            <select id="item-warmth"></select>
-          </div>
-          <div>
-            <label for="item-qty">How many you own</label>
-            <input id="item-qty" type="number" min="1" max="99" value="1" inputmode="numeric">
-          </div>
-        </div>
-        <fieldset class="field">
-          <legend>Good for</legend>
-          <div class="chips" id="item-tags"></div>
-        </fieldset>
-        <p class="error" id="item-error" role="alert" hidden></p>
-        <div class="actions">
-          <button type="submit" class="primary" id="item-save">Add to my clothes</button>
-          <button type="button" class="link" id="item-cancel" hidden>Cancel</button>
-        </div>
-      </form>
-
-      <section class="ticket" aria-labelledby="import-title">
-        <h2 id="import-title">Add many at once</h2>
-        <p class="help">List your clothes in a Markdown file, as a table or as headings with bullets, and add the whole file in one go. Clothes you already have here are left alone.</p>
-        <div class="actions">
-          <button type="button" class="secondary" id="import-choose">Choose a Markdown file</button>
-          <button type="button" class="link" id="import-template">Download a starter file</button>
-        </div>
-        <input type="file" id="import-file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
-        <div class="report" id="import-report" role="status" hidden></div>
-      </section>
-    </div>
-
-    <div class="results">
-      <div class="head-row">
-        <h2 id="clothes-count">My clothes</h2>
-        <div class="tools">
-          <button type="button" class="quiet" id="backup-download">Download backup</button>
-          <button type="button" class="quiet" id="backup-restore">Restore from backup</button>
-          <input type="file" id="backup-file" accept="application/json,.json" hidden>
-        </div>
+  <section id="view-clothes" class="wardrobe" hidden>
+    <div class="wardrobe-head">
+      <h1>My clothes <span id="clothes-count"></span></h1>
+      <div class="tools">
+        <button type="button" class="primary" data-open="add">Add clothes</button>
+        <button type="button" class="quiet" data-open="files">Import and backup</button>
       </div>
-      <div class="filters" id="clothes-filters" role="search" aria-label="Find clothes" hidden>
-        <input type="search" id="filter-text" placeholder="Search my clothes" aria-label="Search my clothes" autocomplete="off">
-        <select id="filter-category" data-filter="category" aria-label="Type"></select>
+    </div>
+    <div class="shelf" id="shelf" role="group" aria-label="Show one type of clothing" hidden></div>
+    <div class="filters" id="clothes-filters" role="search" aria-label="Find clothes" hidden>
+      <input type="search" id="filter-text" placeholder="Search my clothes" aria-label="Search my clothes" autocomplete="off">
+      <button type="button" class="quiet" id="filter-more" aria-expanded="false" aria-controls="filter-selects">Filters</button>
+      <div class="filter-selects" id="filter-selects">
         <select id="filter-kind" data-filter="kind" aria-label="Kind"></select>
         <select id="filter-colour" data-filter="colour" aria-label="Colour"></select>
         <select id="filter-material" data-filter="material" aria-label="Material"></select>
         <select id="filter-warmth" data-filter="warmth" aria-label="Warmth"></select>
         <select id="filter-tag" data-filter="tag" aria-label="Good for"></select>
       </div>
-      <p class="filter-status" id="filter-status" hidden><span id="filter-count"></span> <button type="button" class="link" id="filter-clear">Clear filters</button></p>
-      <div id="clothes-list"></div>
     </div>
+    <p class="filter-status" id="filter-status" hidden><span id="filter-count" role="status"></span> <button type="button" class="link" id="filter-clear">Clear filters</button></p>
+    <p class="help" id="clothes-hint" hidden>Select a piece to edit or remove it.</p>
+    <div id="clothes-list"></div>
   </section>
 
   <!-- Saved trips -->
@@ -221,6 +162,80 @@ if ('serviceWorker' in navigator) {
     <div id="trips-list"></div>
   </section>
 </main>
+
+<dialog id="item-dialog" class="sheet" aria-labelledby="item-form-title">
+  <form id="item-form" novalidate>
+    <h2 id="item-form-title" tabindex="-1">Add clothes</h2>
+    <div class="field">
+      <label for="item-name">What is it?</label>
+      <input id="item-name" type="text" maxlength="80" placeholder="Navy merino jumper" required>
+    </div>
+    <div class="field two">
+      <div>
+        <label for="item-category">Type</label>
+        <select id="item-category"></select>
+      </div>
+      <div>
+        <label for="item-kind">Kind</label>
+        <select id="item-kind"></select>
+      </div>
+    </div>
+    <div class="field two">
+      <div>
+        <label for="item-colour">Colour</label>
+        <div class="with-dot"><span class="dot" id="item-colour-dot"></span><select id="item-colour"></select></div>
+      </div>
+      <div>
+        <label for="item-material">Material</label>
+        <select id="item-material"></select>
+      </div>
+    </div>
+    <div class="field two">
+      <div>
+        <label for="item-warmth">Warmth</label>
+        <select id="item-warmth"></select>
+      </div>
+      <div>
+        <label for="item-qty">How many you own</label>
+        <input id="item-qty" type="number" min="1" max="99" value="1" inputmode="numeric">
+      </div>
+    </div>
+    <fieldset class="field">
+      <legend>Good for</legend>
+      <div class="chips" id="item-tags"></div>
+    </fieldset>
+    <p class="error" id="item-error" role="alert" hidden></p>
+    <div class="sheet-actions">
+      <button type="submit" class="primary" id="item-save">Add to my clothes</button>
+      <button type="button" class="secondary" id="item-cancel">Close</button>
+      <button type="button" class="link danger" id="item-remove" hidden>Remove from my clothes</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="files-dialog" class="sheet" aria-labelledby="files-title">
+  <h2 id="files-title" tabindex="-1">Import and backup</h2>
+  <section aria-labelledby="import-title">
+    <h3 id="import-title">Add many at once</h3>
+    <p class="help">List your clothes in a Markdown file, as a table or as headings with bullets, and add the whole file in one go. Clothes you already have here are left alone.</p>
+    <div class="actions">
+      <button type="button" class="secondary" id="import-choose">Choose a Markdown file</button>
+      <button type="button" class="link" id="import-template">Download a starter file</button>
+    </div>
+    <input type="file" id="import-file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+    <div class="report" id="import-report" role="status" hidden></div>
+  </section>
+  <section aria-labelledby="backup-title">
+    <h3 id="backup-title">Backup</h3>
+    <p class="help">Your clothes and trips are kept only in this app. A backup file lets you bring them back or move them to another device.</p>
+    <div class="actions">
+      <button type="button" class="secondary" id="backup-download">Download backup</button>
+      <button type="button" class="link" id="backup-restore">Restore from backup</button>
+    </div>
+    <input type="file" id="backup-file" accept="application/json,.json" hidden>
+  </section>
+  <button type="button" class="secondary" id="files-close">Close</button>
+</dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 

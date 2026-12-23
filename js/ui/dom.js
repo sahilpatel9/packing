@@ -25,6 +25,8 @@ export const placeLine = (p) => [p.name, p.region, p.country].filter((s, i, a) =
 let toastTimer;
 export function toast(message, undo) {
   const el = $('#toast');
+  // While a dialog is open everything outside it is out of reach, so the message goes inside.
+  ($('dialog[open]') || document.body).append(el);
   el.textContent = message;
   if (undo) {
     const btn = document.createElement('button');

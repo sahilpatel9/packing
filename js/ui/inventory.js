@@ -7,6 +7,7 @@ import { parseClothesMarkdown, clothesTemplate } from '../importer.js';
 import { $, $$, esc, plural, toast } from './dom.js';
 
 let editingId = null;
+let closeAfterAdding = false;
 const NO_FILTERS = { text: '', category: '', kind: '', colour: '', material: '', warmth: '', tag: '' };
 let filters = { ...NO_FILTERS };
 
@@ -49,13 +50,38 @@ export function initInventory() {
       qty: Math.min(99, Math.max(1, parseInt($('#item-qty').value, 10) || 1)),
     };
     const wasEditing = Boolean(editingId);
+    const done = wasEditing || closeAfterAdding;
     setInventory(wasEditing ? state.inventory.map((it) => (it.id === item.id ? item : it)) : [...state.inventory, item]);
     // Keep everything but the name and colour when adding, so a run of similar items is quick to enter.
     resetForm(wasEditing ? null : item);
+    if (done) $('#item-dialog').close();
+    else $('#item-name').focus();
     toast(wasEditing ? `Saved changes to "${name}".` : `Added "${name}" to my clothes.`);
-    $('#item-name').focus();
+    if (wasEditing) showPiece(item.id);
   });
-  $('#item-cancel').addEventListener('click', () => resetForm());
+  $('#item-cancel').addEventListener('click', () => $('#item-dialog').close());
+  $('#item-remove').addEventListener('click', () => {
+    const before = state.inventory;
+    const item = before.find((it) => it.id === editingId);
+    if (!item) return;
+    // The keyboard moves to the next piece along, or the one before it at the end.
+    const ids = $$('.piece').map((b) => b.dataset.id);
+    const at = ids.indexOf(item.id);
+    $('#item-dialog').close();
+    setInventory(before.filter((it) => it.id !== item.id));
+    toast(`Removed "${item.name}".`, () => setInventory(before));
+    showPiece(ids[at + 1] || ids[at - 1]);
+  });
+
+  // ---- Opening and closing the two dialogs
+  $('#view-clothes').addEventListener('click', (e) => {
+    const open = e.target.closest('[data-open]')?.dataset.open;
+    if (open === 'add') { resetForm(); openItem('#item-name'); }
+    if (open === 'files') { $('#files-dialog').showModal(); $('#files-title').focus(); }
+  });
+  $('#files-close').addEventListener('click', () => $('#files-dialog').close());
+  for (const d of $$('dialog')) d.addEventListener('close', () => document.body.append($('#toast')));
+  window.addEventListener('hashchange', () => { for (const d of $$('dialog[open]')) d.close(); });
 
   $('#clothes-list').addEventListener('click', (e) => {
     if (e.target.closest('[data-do="clear"]')) return clearFilters();
@@ -63,32 +89,25 @@ export function initInventory() {
     if (!btn) return;
     const item = state.inventory.find((it) => it.id === btn.dataset.id);
     if (!item) return;
-    if (btn.dataset.do === 'edit') {
-      editingId = item.id;
-      $('#item-name').value = item.name;
-      $('#item-category').value = item.category;
-      fillKinds(item.category, item.kind);
-      $('#item-colour').value = item.colour || '';
-      $('#item-material').value = item.material || '';
-      $('#item-warmth').value = item.warmth;
-      for (const b of $$('input[name="tag"]')) b.checked = item.tags.includes(b.value);
-      $('#item-qty').value = item.qty;
-      paintDot();
-      $('#item-form-title').textContent = 'Edit clothes';
-      $('#item-save').textContent = 'Save changes';
-      $('#item-cancel').hidden = false;
-      $('#item-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      $('#item-name').focus();
-    } else {
-      const before = state.inventory;
-      if (editingId === item.id) resetForm();
-      setInventory(before.filter((it) => it.id !== item.id));
-      toast(`Removed "${item.name}".`, () => setInventory(before));
-    }
+    resetForm();
+    editingId = item.id;
+    $('#item-name').value = item.name;
+    $('#item-category').value = item.category;
+    fillKinds(item.category, item.kind);
+    $('#item-colour').value = item.colour || '';
+    $('#item-material').value = item.material || '';
+    $('#item-warmth').value = item.warmth;
+    for (const b of $$('input[name="tag"]')) b.checked = item.tags.includes(b.value);
+    $('#item-qty').value = item.qty;
+    paintDot();
+    $('#item-form-title').textContent = 'Edit clothes';
+    $('#item-save').textContent = 'Save changes';
+    $('#item-cancel').textContent = 'Cancel';
+    $('#item-remove').hidden = false;
+    openItem('#item-form-title');
   });
 
   // ---- Search and filters
-  $('#filter-category').innerHTML = options('Any type', CATEGORIES);
   $('#filter-colour').innerHTML = options('Any colour', COLOURS);
   $('#filter-material').innerHTML = options('Any material', MATERIALS);
   $('#filter-warmth').innerHTML = options('Any warmth', WARMTHS);
@@ -98,10 +117,22 @@ export function initInventory() {
   for (const sel of $$('#clothes-filters select')) {
     sel.addEventListener('change', () => {
       filters[sel.dataset.filter] = sel.value;
-      if (sel.dataset.filter === 'category') { filters.kind = ''; fillKindFilter(); }
       renderInventory();
     });
   }
+  // A pile shows only its type; pressing it again shows everything.
+  $('#shelf').addEventListener('click', (e) => {
+    const type = e.target.closest('button')?.dataset.type;
+    if (!type) return;
+    filters.category = filters.category === type ? '' : type;
+    filters.kind = '';
+    fillKindFilter();
+    renderInventory();
+  });
+  $('#filter-more').addEventListener('click', (e) => {
+    const open = $('#clothes-filters').classList.toggle('open');
+    e.target.setAttribute('aria-expanded', String(open));
+  });
   $('#filter-clear').addEventListener('click', clearFilters);
 
   // ---- Add many at once
@@ -172,6 +203,7 @@ function paintDot() {
 
 function resetForm(keep) {
   editingId = null;
+  closeAfterAdding = false;
   $('#item-name').value = '';
   $('#item-category').value = keep?.category || 'top';
   fillKinds($('#item-category').value, keep?.kind);
@@ -183,20 +215,31 @@ function resetForm(keep) {
   paintDot();
   $('#item-form-title').textContent = 'Add clothes';
   $('#item-save').textContent = 'Add to my clothes';
-  $('#item-cancel').hidden = true;
+  $('#item-cancel').textContent = 'Close';
+  $('#item-remove').hidden = true;
   $('#item-error').hidden = true;
 }
 
-// Opens this screen with the form filled in for something just bought; only a name is left to type.
+function openItem(focus) {
+  $('#item-dialog').showModal();
+  $('#item-dialog').scrollTop = 0;
+  $(focus).focus({ preventScroll: true });
+}
+
+// Opens the form filled in for something just bought; only a name is left to type.
 export function draftItem(draft) {
   resetForm(draft);
+  closeAfterAdding = true;
   $('#item-qty').value = draft.qty;
-  // The screens swap on hashchange (see app.js), and a hidden field cannot take focus until then.
-  window.addEventListener('hashchange', () => {
-    $('#item-form').scrollIntoView({ block: 'start' });
-    $('#item-name').focus({ preventScroll: true });
-  }, { once: true });
-  location.hash = '#clothes';
+  openItem('#item-name');
+}
+
+// Puts the keyboard on a piece in the list, bringing it into view if it has moved.
+function showPiece(id) {
+  const piece = id && $(`.piece[data-id="${CSS.escape(id)}"]`);
+  if (!piece) return;
+  piece.scrollIntoView({ block: 'nearest' });
+  piece.focus({ preventScroll: true });
 }
 
 function clearFilters() {
@@ -267,27 +310,76 @@ function matches(it) {
   return words.every((w) => hay.includes(w));
 }
 
-function details(it) {
-  const colour = COLOURS.find((c) => c.id === it.colour);
+const colourOf = (it) => COLOURS.find((c) => c.id === it.colour);
+const swatch = (colour) => `<i class="fold${colour ? '' : ' none'}"${colour ? ` style="background:${colour.hex}"` : ''}></i>`;
+
+const SPLIT_FROM = 13; // a type with fewer items than this reads better as one run than under several headings
+
+function details(it, kind) {
   // Short forms keep the line scannable: "Wool or merino" reads as "wool" here.
   const short = (s) => (s || '').split(/,| or /)[0];
-  const parts = [colour?.label, short(findKind(it.category, it.kind)?.label), short(label(MATERIALS, it.material)), label(WARMTHS, it.warmth), ...it.tags.map((t) => label(TAGS, t))].filter(Boolean);
-  const text = parts.map((p, i) => (i ? p.toLowerCase() : p)).join(', ');
-  return `${colour ? `<span class="dot" style="background:${colour.hex}"></span>` : ''}${esc(text)}`;
+  const made = [colourOf(it)?.label, short(label(MATERIALS, it.material))].filter(Boolean).join(' ');
+  const text = [made, kind && short(findKind(it.category, it.kind)?.label), label(WARMTHS, it.warmth), ...it.tags.map((t) => label(TAGS, t))].filter(Boolean).join(', ').toLowerCase();
+  return esc(text.charAt(0).toUpperCase() + text.slice(1));
 }
+
+// The shelf: a pile for each type, with a small folded block in its own colour for every piece.
+const MOST_BLOCKS = 120; // a bigger pile than this shares blocks out, and its number still says how many
+let shelved = null;
+function renderShelf() {
+  const shelf = $('#shelf');
+  shelf.hidden = !state.inventory.length;
+  if (shelved !== state.inventory) {
+    shelved = state.inventory;
+    const piles = CATEGORIES.map((c) => {
+      const own = shelved.filter((it) => it.category === c.id);
+      return { ...c, own, total: own.reduce((sum, it) => sum + it.qty, 0) };
+    }).filter((p) => p.total);
+    const each = Math.ceil(Math.max(1, ...piles.map((p) => p.total)) / MOST_BLOCKS);
+    shelf.innerHTML = piles.map((p) => {
+      const blocks = [...COLOURS, null].map((c) => {
+        const n = p.own.filter((it) => (colourOf(it) || null) === c).reduce((sum, it) => sum + it.qty, 0);
+        return swatch(c).repeat(n && Math.max(1, Math.round(n / each)));
+      }).join('');
+      return `<button type="button" data-type="${p.id}" aria-label="${esc(p.label)}, ${plural(p.total, 'piece')}">
+        <span class="pile">${blocks}</span><span class="pile-name">${esc(p.label)}</span><span class="pile-count">${p.total}</span></button>`;
+    }).join('');
+  }
+  for (const b of $$('button', shelf)) b.setAttribute('aria-pressed', String(b.dataset.type === filters.category));
+}
+
+// Pieces of one type, split by kind and then run through the colours, so like sits beside like.
+function byKind(category, items) {
+  const place = (it) => (COLOURS.indexOf(colourOf(it)) + COLOURS.length + 1) % (COLOURS.length + 1); // no colour goes last
+  const sorted = [...items].sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name));
+  const groups = kindsFor(category).map((k) => ({ label: k.label, items: sorted.filter((it) => it.kind === k.id) }));
+  const rest = sorted.filter((it) => !findKind(category, it.kind));
+  const all = [...groups, { label: kindsFor(category).length ? 'Kind not set' : '', items: rest }].filter((g) => g.items.length);
+  return items.length < SPLIT_FROM ? [{ label: '', items: all.flatMap((g) => g.items) }] : all;
+}
+
+const piece = (it, kind) => `<li><button type="button" class="piece" data-id="${esc(it.id)}">
+  ${swatch(colourOf(it))}<span class="what"><span class="name"><span class="vh">Edit </span>${esc(it.name)}</span><span class="why">${details(it, kind)}</span></span>
+  ${it.qty > 1 ? `<span class="many">×${it.qty}</span>` : ''}</button></li>`;
 
 export function renderInventory() {
   const items = state.inventory;
   const pieces = items.reduce((sum, it) => sum + it.qty, 0);
-  $('#clothes-count').textContent = items.length ? `My clothes: ${plural(pieces, 'piece')}` : 'My clothes';
+  $('#clothes-count').textContent = items.length ? plural(pieces, 'piece') : '';
   $('#clothes-filters').hidden = !items.length;
-  for (const sel of $$('#clothes-filters select')) sel.classList.toggle('on', Boolean(sel.value));
+  $('#clothes-hint').hidden = !items.length;
+  const selects = $$('#clothes-filters select');
+  for (const sel of selects) sel.classList.toggle('on', Boolean(sel.value));
+  const on = selects.filter((sel) => sel.value).length;
+  $('#filter-more').textContent = on ? `Filters (${on})` : 'Filters';
+  renderShelf();
 
   const root = $('#clothes-list');
   const status = $('#filter-status');
   if (!items.length) {
     status.hidden = true;
-    root.innerHTML = '<p class="empty">Nothing here yet. Add the clothes you travel with, and your packing lists will name them and warn you when you are short.</p>';
+    root.innerHTML = `<div class="empty"><h2>Nothing here yet</h2>
+      <p>Add the clothes you travel with, and your packing lists will name them and warn you when you are short. Already have a list? Use Import and backup to add it in one go.</p></div>`;
     return;
   }
   const filtering = Object.values(filters).some(Boolean);
@@ -298,14 +390,9 @@ export function renderInventory() {
     root.innerHTML = '<p class="empty">None of your clothes match. Try fewer filters, or <button type="button" class="link" data-do="clear">clear them all</button>.</p>';
     return;
   }
-  root.innerHTML = `<div class="groups">${CATEGORIES.filter((c) => shown.some((it) => it.category === c.id)).map((c) => `
-    <div class="group"><h3>${esc(c.label)}</h3><ul class="rows">${shown.filter((it) => it.category === c.id).map((it) => `
-      <li>
-        <span class="qty">${it.qty}</span>
-        <div class="what"><span class="name">${esc(it.name)}</span>
-        <span class="why">${details(it)}</span></div>
-        <button type="button" class="quiet" data-do="edit" data-id="${esc(it.id)}" aria-label="Edit ${esc(it.name)}">Edit</button>
-        <button type="button" class="quiet" data-do="remove" data-id="${esc(it.id)}" aria-label="Remove ${esc(it.name)}">Remove</button>
-      </li>`).join('')}</ul></div>`).join('')}
-  </div>`;
+  root.innerHTML = CATEGORIES.map((c) => ({ ...c, items: shown.filter((it) => it.category === c.id) })).filter((c) => c.items.length).map((c) => `
+    <section class="type" aria-labelledby="type-${c.id}">
+      <h2 id="type-${c.id}">${esc(c.label)}</h2>
+      <div>${byKind(c.id, c.items).map((g) => `${g.label ? `<h3>${esc(g.label)}</h3>` : ''}<ul class="pieces">${g.items.map((it) => piece(it, !g.label)).join('')}</ul>`).join('')}</div>
+    </section>`).join('');
 }
