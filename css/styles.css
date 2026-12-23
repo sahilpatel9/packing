@@ -69,7 +69,12 @@ a:hover { text-decoration-color: currentColor; }
 .units button { display: inline-flex; align-items: center; justify-content: center; padding: 6px 11px; }
 .top nav a:hover, .units button:hover { color: var(--ink); }
 .top nav a[aria-current], .units button[aria-pressed='true'] { background: light-dark(#ffffff, #38538a); color: var(--accent-deep); box-shadow: 0 1px 2px rgb(15 40 80 / 0.14); }
+.update:empty { display: none; }
+.update button { min-height: 34px; padding: 6px 14px; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 14px; font-weight: 600; line-height: 22px; white-space: nowrap; cursor: pointer; }
+.update button:hover { opacity: 0.88; }
 @media (max-width: 640px) {
+  .update { order: 4; flex: 1 0 100%; }
+  .update button { width: 100%; min-height: 38px; }
   .top nav { order: 3; flex: 1 0 100%; }
   .top nav a { flex: 1; min-height: 38px; padding: 8px 6px; text-align: center; }
 }

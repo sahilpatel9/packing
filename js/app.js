@@ -1,6 +1,8 @@
 // Entry point: wires the three screens together.
 
 import { state, subscribe, setUnit, setTheme } from './state.js';
+import { watchForUpdate } from './update.js';
+import { reopenAfterReload } from './store.js';
 import { $, $$ } from './ui/dom.js';
 import { initTripForm, renderTrips } from './ui/trip.js';
 import { initResults, renderResults } from './ui/results.js';
@@ -47,3 +49,11 @@ initInventory();
 subscribe(renderAll);
 renderAll();
 showView();
+
+// Never reloads by itself: something may be half typed.
+watchForUpdate(() => { $('#update').innerHTML = '<button type="button">New version: reload</button>'; });
+$('#update').addEventListener('click', (e) => {
+  if (!e.target.closest('button')) return;
+  reopenAfterReload(state.currentId);
+  location.reload();
+});

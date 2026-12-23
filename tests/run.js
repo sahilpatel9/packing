@@ -11,6 +11,7 @@ import './describe.test.js';
 import './style.test.js';
 import './choice.test.js';
 import './shopping.test.js';
+import './update.test.js';
 
 const failed = results.filter((r) => !r.ok);
 const out = typeof print === 'function' ? print : console.log;

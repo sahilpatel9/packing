@@ -6,7 +6,7 @@ export const state = {
   prefs: store.loadPrefs(),
   inventory: store.loadInventory(),
   trips: store.loadTrips(),
-  currentId: null,
+  currentId: store.takeReopened(),
 };
 
 const subscribers = new Set();

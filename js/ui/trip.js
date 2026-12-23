@@ -33,7 +33,7 @@ export function initTripForm() {
       <label class="count" hidden><input type="number" min="1" max="${MAX_DAYS}" value="1" inputmode="numeric" data-count="${a.id}" aria-label="${esc(a.label)}: number of ${a.unit}"> ${a.unit}</label>
     </li>`).join('');
 
-  fillForm(null);
+  fillForm(currentTrip());
 
   const input = $('#place-input');
   input.addEventListener('input', () => {

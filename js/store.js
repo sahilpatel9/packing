@@ -32,6 +32,21 @@ export const saveTrips = (trips) => write(KEYS.trips, trips);
 export const loadPrefs = () => ({ ...DEFAULT_PREFS, ...read(KEYS.prefs, {}) });
 export const savePrefs = (prefs) => write(KEYS.prefs, prefs);
 
+// The open trip is not normally remembered, but reloading for an update should not close it.
+const REOPEN = 'packing.reopen';
+export function reopenAfterReload(id) {
+  try { if (id) sessionStorage.setItem(REOPEN, id); } catch { /* the trip just starts closed */ }
+}
+export function takeReopened() {
+  try {
+    const id = sessionStorage.getItem(REOPEN);
+    sessionStorage.removeItem(REOPEN);
+    return id;
+  } catch {
+    return null;
+  }
+}
+
 export function exportData() {
   return { app: 'packing', version: 1, exportedAt: new Date().toISOString(), inventory: loadInventory(), trips: loadTrips(), prefs: loadPrefs() };
 }
