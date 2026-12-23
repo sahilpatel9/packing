@@ -59,6 +59,18 @@ test('shopping: sports tops do not stand in for sports shorts', () => {
   }
 });
 
+test('shopping: activewear saved without a kind is judged by its name', () => {
+  const kit = (name, qty) => own(name, 'activewear', { kind: '', qty });
+  const buy = (inventory) => shop(trip({ activities: { sport: 2 } }), makeDays(5, { feelsMax: 12 }), inventory)
+    .items.filter((it) => it.draft.category === 'activewear').map((it) => [it.label, it.buy]);
+  equal(buy([kit('Padel top', 4)]), [['Sports shorts or leggings', 2]]);
+  equal(buy([kit('Tracksuit bottoms', 4)]), [['Sports tops', 2]]);
+  // Socks and jackets are neither half of the outfit.
+  equal(buy([kit('Sports socks', 6), kit('Running jacket', 2)]), [['Sports tops', 2], ['Sports shorts or leggings', 2]]);
+  // A name that does not say can still be either.
+  equal(buy([kit('Nike Dri-FIT', 4)]), []);
+});
+
 test('shopping: says what to look for, without repeating the name', () => {
   const wet = hot(5, { precipProb: 80 });
   const { items } = shop(trip({ evenings: 'some' }), wet, [own('Blazer', 'outerwear', { kind: 'blazer' }), own('Sandals', 'shoes', { kind: 'sandals' })]);

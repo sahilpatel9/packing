@@ -147,6 +147,30 @@ function within(vocab, text) {
   return best;
 }
 
+// Which half of a sports outfit a name describes: 'activetop', 'activebottom', or '' when it says
+// both or neither ("Padel top and shorts", "Dri-FIT").
+const wordsFor = (category, active) => [...KINDS[category].flatMap((k) => VOCAB.kind[k.id]), ...VOCAB.kind[active]];
+const HALVES = {
+  activetop: [...wordsFor('top', 'activetop'), 'top', 'tops', 'jersey', 'jerseys'],
+  activebottom: [...wordsFor('bottom', 'activebottom'), 'bottom', 'bottoms', 'skort', 'skorts'],
+};
+export function activewearKind(name) {
+  const t = ` ${norm(name)} `;
+  const found = Object.keys(HALVES).filter((id) => HALVES[id].some((word) => t.includes(` ${word} `)));
+  return found.length === 1 ? found[0] : '';
+}
+
+// The kind to match a piece of clothing by. Activewear saved without one is judged by its name,
+// and 'other' means it is neither half of an outfit (sports socks, a running jacket).
+export function kindToMatch(item) {
+  if (item.kind || item.category !== 'activewear') return item.kind;
+  const half = activewearKind(item.name);
+  if (half) return half;
+  const kind = within(VOCAB.kind, item.name);
+  const elsewhere = kind && !['top', 'bottom', 'activewear'].includes(KIND_CATEGORY[kind.id]);
+  return elsewhere || (!kind && within(VOCAB.hint, item.name)) ? 'other' : '';
+}
+
 function parseQty(text) {
   const n = parseInt(String(text).replace(/[^0-9]/g, ''), 10);
   return Number.isFinite(n) ? Math.min(99, Math.max(1, n)) : 1;
@@ -166,9 +190,7 @@ function finish(raw, headingCategory) {
   if (!category) return { reason: 'no type given. Put it under a heading such as "## Tops", or fill in the Type column' };
   if (kind && KIND_CATEGORY[kind] !== category) kind = '';
   // "Running T-shirt" under Activewear is an active top, not an everyday T-shirt.
-  if (!kind && category === 'activewear' && nameKind) {
-    kind = { top: 'activetop', bottom: 'activebottom' }[KIND_CATEGORY[nameKind.id]] || '';
-  }
+  if (category === 'activewear' && !(raw.kind && kind)) kind = activewearKind(name);
 
   // Colour and material are read from the name ("button-down shirt" is not made of down).
   const rest = norm(name).replace(/\bbutton down\b/, ' ');

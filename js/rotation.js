@@ -2,6 +2,7 @@
 // Pure functions only.
 
 import { bandFor, effectiveTags, THRESHOLDS as T } from './catalog.js';
+import { kindToMatch } from './importer.js';
 import { isRainy, isSnowy, needsLayer } from './rules.js';
 
 // How much a repeat costs when choosing the next piece for a line. Small next to a poor fit
@@ -38,7 +39,7 @@ function fit(slot, p) {
 //   pinned:  true when some of the picks are your own choices
 // `pins` maps a line id to the item ids you chose for it; they are honoured before anything else.
 export function matchInventory(list, inventory, pins = {}) {
-  const pool = inventory.map((it) => ({ ...it, tags: it.tags || [], left: Math.max(0, it.qty || 1) }));
+  const pool = inventory.map((it) => ({ ...it, kind: kindToMatch(it), tags: it.tags || [], left: Math.max(0, it.qty || 1) }));
   const owned = new Set(pool.map((p) => p.category));
   const lines = list.sections.flatMap((s) => s.items).filter((it) => it.slot);
   // The pickiest lines choose first: required tags, then a leaning to smart, then the fewest

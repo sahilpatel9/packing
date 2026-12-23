@@ -90,6 +90,12 @@ test('import: gym clothes under Activewear become active kinds', () => {
   assert(items.every((it) => it.category === 'activewear'));
 });
 
+test('import: tops and bottoms under Activewear get their kind from the name', () => {
+  const { items } = parseClothesMarkdown('## Activewear\n- Padel top x4\n- Tracksuit bottoms\n- Football jersey\n- Padel top and shorts\n- Nike Dri-FIT x5\n- Sports socks x6');
+  // A name that says both, or neither, is left for you to set.
+  equal(items.map((it) => it.kind), ['activetop', 'activebottom', 'activetop', '', '', '']);
+});
+
 test('import: lines it cannot place are reported, not guessed', () => {
   const { items, skipped } = parseClothesMarkdown('Some notes about my wardrobe.\n\n- Lucky charm\n- Blue polo');
   equal(items.map((it) => it.name), ['Blue polo']);
