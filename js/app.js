@@ -1,4 +1,4 @@
-// Entry point: wires the three screens together.
+// Entry point: wires the screens together.
 
 import { state, subscribe, setUnit, setTheme } from './state.js';
 import { watchForUpdate } from './update.js';
@@ -7,8 +7,9 @@ import { $, $$ } from './ui/dom.js';
 import { initTripForm, renderForm, renderTrips } from './ui/trip.js';
 import { initResults, renderResults } from './ui/results.js';
 import { initInventory, renderInventory } from './ui/inventory.js';
+import { initBuy, renderBuy } from './ui/buy.js';
 
-const VIEWS = ['plan', 'clothes', 'trips'];
+const VIEWS = ['plan', 'clothes', 'buy', 'trips'];
 
 function showView() {
   const name = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'plan';
@@ -17,6 +18,7 @@ function showView() {
     if (a.dataset.nav === name) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
+  renderBuy();
 }
 
 function renderUnits() {
@@ -37,6 +39,7 @@ function renderAll() {
   renderForm();
   renderResults();
   renderInventory();
+  renderBuy();
   renderTrips();
 }
 
@@ -47,6 +50,7 @@ document.addEventListener('packed-changed', renderTrips);
 initTripForm();
 initResults();
 initInventory();
+initBuy();
 subscribe(renderAll);
 renderAll();
 showView();

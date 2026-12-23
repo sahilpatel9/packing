@@ -21,7 +21,7 @@ function hintsFor({ label, slot }) {
 const tagsFor = (slot) => [...new Set([...(slot.tags || []), ...(slot.prefer || [])])];
 
 // `list` is a packing list already matched to `inventory` (see matchInventory). Returns:
-//   items:      [{ id, label, buy, have, need, hints, draft }], where draft fills in the Add clothes form
+//   items:      [{ id, label, buy, have, need, hints, slot, draft }], where draft fills in the Add clothes form
 //   unrecorded: types the trip calls for that have nothing under My clothes. They may just not
 //               have been added yet, so they are named rather than put on the list.
 //   unchecked:  labels of things to wear that cannot be matched to your clothes, such as ski wear
@@ -36,6 +36,7 @@ export function shoppingList(list, inventory) {
     have: it.qty - it.short,
     need: it.qty,
     hints: hintsFor(it),
+    slot: it.slot,
     draft: {
       category: it.slot.category,
       kind: it.slot.kinds?.[0] || '',

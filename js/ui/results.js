@@ -1,19 +1,15 @@
 // The trip page: title and weather, then the packing checklist, shopping list, notes and day-by-day outfits.
 
-import { bandLabel, COLOURS, CATEGORIES, DEFAULT_EVENINGS } from '../catalog.js';
-import { buildPackingList, isSnowy } from '../rules.js';
-import { matchInventory, planRotation } from '../rotation.js';
+import { bandLabel, COLOURS, CATEGORIES } from '../catalog.js';
+import { isSnowy } from '../rules.js';
+import { packingListFor, planRotation } from '../rotation.js';
 import { shoppingList, isBought, timeLeft } from '../shopping.js';
 import { todayISO } from '../weather.js';
 import { state, currentTrip, upsertTrip } from '../state.js';
 import { draftItem } from './inventory.js';
 import { $, esc, plural, fmtTemp, fmtDate, tripTitle, toast } from './dom.js';
 
-export function computeList(trip) {
-  // A trip saved before evening outfits existed gets the default, like a new one.
-  const list = buildPackingList({ ...trip, evenings: trip.evenings ?? DEFAULT_EVENINGS, elevation: trip.place.elevation }, trip.days);
-  return matchInventory(list, state.inventory, trip.pins || {});
-}
+export const computeList = (trip) => packingListFor(trip, state.inventory);
 
 // The pick whose swap choices are showing: { line, item }. One at a time.
 let swapping = null;
@@ -189,7 +185,7 @@ function shopping(trip, list) {
       <div class="tools"><span id="bought-count">${boughtCount(items, trip.bought)}</span>
       <button type="button" class="quiet" id="copy-shopping">Copy list</button></div>
     </div>
-    <p class="hint">${left}. These are the clothes you are short of for this trip. Tick what you buy, then add it to My clothes and it joins your packing list.</p>
+    <p class="hint">${left}. These are the clothes you are short of for this trip. Tick what you buy, then add it to My clothes and it joins your packing list. <a href="#buy">Find shops and offers</a></p>
     <ul>${items.map(row).join('')}</ul>
     ${uncounted}
   </section>`;

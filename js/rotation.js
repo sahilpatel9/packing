@@ -1,16 +1,16 @@
 // Fills packing-list lines with clothes you own, and plans what to wear each day.
 // Pure functions only.
 
-import { bandFor, effectiveTags, THRESHOLDS as T } from './catalog.js';
+import { bandFor, effectiveTags, DEFAULT_EVENINGS, THRESHOLDS as T } from './catalog.js';
 import { kindsToMatch } from './importer.js';
-import { isRainy, isSnowy, needsLayer } from './rules.js';
+import { buildPackingList, isRainy, isSnowy, needsLayer } from './rules.js';
 
 // How much a repeat costs when choosing the next piece for a line. Small next to a poor fit
 // (wrong warmth costs 10), so variety only decides between clothes that suit about equally.
 const REPEAT = { item: 3, colour: 1.5, kind: 1 };
 
 // Does this piece of clothing suit the line, and how well? Lower scores suit better; null means no.
-function fit(slot, p) {
+export function fit(slot, p) {
   const { kinds, warmth, tags = [], prefer = [], materials = [], avoid = [], colours = [] } = slot;
   const own = effectiveTags(p);
   const kindMatch = Boolean(kinds && p.kind && kinds.includes(p.kind));
@@ -140,6 +140,13 @@ export function matchInventory(list, inventory, pins = {}) {
       items: s.items.map((it) => (result.has(it.id) ? { ...it, ...result.get(it.id) } : it)),
     })),
   };
+}
+
+// A saved trip's packing list, filled in with these clothes.
+export function packingListFor(trip, inventory) {
+  // A trip saved before evening outfits existed gets the default, like a new one.
+  const list = buildPackingList({ ...trip, evenings: trip.evenings ?? DEFAULT_EVENINGS, elevation: trip.place.elevation }, trip.days);
+  return matchInventory(list, inventory, trip.pins || {});
 }
 
 const UNIT_NAMES = {

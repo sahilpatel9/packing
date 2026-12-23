@@ -11,6 +11,8 @@ import './describe.test.js';
 import './style.test.js';
 import './choice.test.js';
 import './shopping.test.js';
+import './nextbuy.test.js';
+import './shops.test.js';
 import './update.test.js';
 
 const failed = results.filter((r) => !r.ok);

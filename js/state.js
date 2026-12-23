@@ -42,6 +42,13 @@ export function setTheme(theme) {
   notify();
 }
 
+// Where to shop and what for: see DEFAULT_SHOPPING in shops.js.
+export function setShopping(patch) {
+  state.prefs = { ...state.prefs, shopping: { ...state.prefs.shopping, ...patch } };
+  store.savePrefs(state.prefs);
+  notify();
+}
+
 export function setUnit(unit) {
   state.prefs = { ...state.prefs, unit };
   store.savePrefs(state.prefs);

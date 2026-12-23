@@ -40,6 +40,7 @@ if ('serviceWorker' in navigator) {
   <nav aria-label="Sections">
     <a href="#plan" data-nav="plan">Plan a trip</a>
     <a href="#clothes" data-nav="clothes">My clothes</a>
+    <a href="#buy" data-nav="buy">To buy</a>
     <a href="#trips" data-nav="trips">Saved trips</a>
   </nav>
   <div class="units" role="group" aria-label="Appearance">
@@ -156,6 +157,19 @@ if ('serviceWorker' in navigator) {
     <div id="clothes-list"></div>
   </section>
 
+  <!-- What to buy -->
+  <section id="view-buy" class="wardrobe" hidden>
+    <div class="wardrobe-head">
+      <h1 id="buy-title" tabindex="-1">What to buy <span id="buy-count"></span></h1>
+      <div class="tools">
+        <button type="button" class="primary" id="copy-brief">Copy for Claude</button>
+        <button type="button" class="quiet" id="open-shops">Shops and sizes</button>
+      </div>
+    </div>
+    <p class="help buy-intro">Links open a search for that piece. To compare live prices and discount codes, copy the list and paste it into Claude.</p>
+    <div id="buy-list"></div>
+  </section>
+
   <!-- Saved trips -->
   <section id="view-trips" class="solo" hidden>
     <h1>Saved trips</h1>
@@ -235,6 +249,35 @@ if ('serviceWorker' in navigator) {
     <input type="file" id="backup-file" accept="application/json,.json" hidden>
   </section>
   <button type="button" class="secondary" id="files-close">Close</button>
+</dialog>
+
+<dialog id="shops-dialog" class="sheet" aria-labelledby="shops-title">
+  <form id="shops-form" novalidate>
+    <h2 id="shops-title" tabindex="-1">Shops and sizes</h2>
+    <fieldset class="field">
+      <legend>Where you shop</legend>
+      <div class="chips" id="shop-countries"></div>
+    </fieldset>
+    <fieldset class="field">
+      <legend>Look in</legend>
+      <div class="chips" id="shop-fits"></div>
+    </fieldset>
+    <div class="field">
+      <label for="shop-site">Your favourite shops</label>
+      <div class="with-button">
+        <input id="shop-site" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="rohan.co.uk">
+        <button type="submit" class="secondary">Add shop</button>
+      </div>
+      <p class="error" id="shop-error" role="alert" hidden></p>
+      <ul class="sites" id="shop-sites"></ul>
+    </div>
+    <div class="field">
+      <label for="shop-notes">Sizes, budget and brands</label>
+      <textarea id="shop-notes" rows="3" maxlength="300" placeholder="Medium tops, 32 waist, shoes UK 9. Up to £80 a piece." aria-describedby="shop-notes-help"></textarea>
+      <p class="help" id="shop-notes-help">Only added to the text you copy for Claude, never to the shop links.</p>
+    </div>
+    <button type="button" class="secondary" id="shops-close">Done</button>
+  </form>
 </dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
