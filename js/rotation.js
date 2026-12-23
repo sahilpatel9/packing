@@ -2,7 +2,7 @@
 // Pure functions only.
 
 import { bandFor, effectiveTags, THRESHOLDS as T } from './catalog.js';
-import { kindToMatch } from './importer.js';
+import { kindsToMatch } from './importer.js';
 import { isRainy, isSnowy, needsLayer } from './rules.js';
 
 // How much a repeat costs when choosing the next piece for a line. Small next to a poor fit
@@ -39,7 +39,11 @@ function fit(slot, p) {
 //   pinned:  true when some of the picks are your own choices
 // `pins` maps a line id to the item ids you chose for it; they are honoured before anything else.
 export function matchInventory(list, inventory, pins = {}) {
-  const pool = inventory.map((it) => ({ ...it, kind: kindToMatch(it), tags: it.tags || [], left: Math.max(0, it.qty || 1) }));
+  // A sports set goes in once for each half, so it can be the top on one line and the shorts on another.
+  const pool = inventory.flatMap((it) => kindsToMatch(it).map((kind, _, kinds) =>
+    ({ ...it, kind, half: kinds.length > 1, tags: it.tags || [], left: Math.max(0, it.qty || 1) })));
+  // The right type for the line and, for a set, the half the line is about.
+  const belongs = (line, p) => p.category === line.slot.category && (!p.half || !line.slot.kinds || line.slot.kinds.includes(p.kind));
   const owned = new Set(pool.map((p) => p.category));
   const lines = list.sections.flatMap((s) => s.items).filter((it) => it.slot);
   // The pickiest lines choose first: required tags, then a leaning to smart, then the fewest
@@ -56,7 +60,7 @@ export function matchInventory(list, inventory, pins = {}) {
     const units = taken.get(line.id);
     for (const id of pins[line.id] || []) {
       if (units.length >= line.qty) break;
-      const p = pool.find((x) => x.id === id && x.category === line.slot.category && x.left > 0);
+      const p = pool.find((x) => x.id === id && belongs(line, x) && x.left > 0);
       if (!p) continue; // deleted since, or all of it is already spoken for
       p.left--;
       units.push(p);
@@ -69,7 +73,7 @@ export function matchInventory(list, inventory, pins = {}) {
   for (const line of order) {
     const units = taken.get(line.id);
     const candidates = pool
-      .filter((p) => p.category === line.slot.category)
+      .filter((p) => belongs(line, p))
       .map((p) => ({ p, score: fit(line.slot, p) }))
       .filter((c) => c.score != null);
     const seen = { item: new Map(), colour: new Map(), kind: new Map() };
@@ -111,7 +115,7 @@ export function matchInventory(list, inventory, pins = {}) {
     }
     // What else could go here: anything of the same category not already wholly on this line.
     const options = pool
-      .filter((p) => p.category === line.slot.category)
+      .filter((p) => belongs(line, p))
       .map((p) => ({ p, score: fit(line.slot, p), here: units.filter((u) => u === p).length }))
       .filter((o) => o.here < Math.max(1, o.p.qty || 1) && (o.p.left > 0 || [...(users.get(o.p) || [])].some((l) => l !== line.label)))
       .sort((a, b) => (a.score == null) - (b.score == null) || (a.p.left === 0) - (b.p.left === 0) || (a.score ?? 0) - (b.score ?? 0))

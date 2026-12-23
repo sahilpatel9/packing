@@ -76,3 +76,20 @@ test('rotation uses the names of your own clothes', () => {
   const names = planRotation(matched, days).days.map((d) => d.top.name);
   equal(names, ['White tee 1', 'White tee 2', 'White tee 3']);
 });
+
+test('matching: a sports set is one choice on each line, and swapping one half keeps the other', () => {
+  const days = makeDays(5);
+  const list = buildPackingList({ types: [], activities: { gym: 1 }, laundry: { mode: 'none' } }, days);
+  const wear = (id, kind) => ({ id, name: id, category: 'activewear', kind, colour: '', material: '', warmth: 'mid', tags: [], qty: 1 });
+  const clothes = [wear('Workout set', ''), wear('Gym top', 'activetop')];
+  const ids = (line) => line.picks.map((p) => p.id);
+
+  const pinned = matchInventory(list, clothes, { 'gym-shorts': ['Workout set'], 'gym-tops': ['Workout set'] });
+  equal(ids(findItem(pinned, 'gym-tops')), ['Workout set']);
+  equal(ids(findItem(pinned, 'gym-shorts')), ['Workout set']);
+  equal(findItem(pinned, 'gym-tops').options.map((o) => o.id), ['Gym top']);
+
+  const swapped = matchInventory(list, clothes, { 'gym-tops': ['Gym top'] });
+  equal(ids(findItem(swapped, 'gym-shorts')), ['Workout set']);
+  equal(findItem(swapped, 'gym-tops').options.map((o) => [o.id, o.fits, o.usedBy]), [['Workout set', true, []]]);
+});

@@ -81,12 +81,23 @@ test('shopping: sports bras count as sports tops, one or many', () => {
 });
 
 test('shopping: high-top shoes filed under Activewear are not sports tops', () => {
-  for (const name of ['High-top trainers', 'Nike high tops', 'Low-top sneakers']) {
+  for (const name of ['High-top trainers', 'Nike high tops', 'Low-top sneakers', 'Mid-top trainers', 'High-top and low-top trainers']) {
     const { items: [shoes] } = parseClothesMarkdown(`## Activewear\n- ${name} x4`);
     const kit = [{ id: 'shoes', ...shoes }, own('Gym leggings', 'activewear', { kind: 'activebottom', qty: 4 })];
     const { items } = shop(trip({ activities: { gym: 2 } }), makeDays(5, { feelsMax: 12 }), kit);
     equal([name, shoes.kind, items.filter((it) => it.draft.category === 'activewear').map((it) => [it.label, it.buy])], [name, '', [['Workout tops', 2]]]);
   }
+});
+
+test('shopping: a sports set fills both a top and a pair of shorts', () => {
+  const buy = (...inventory) => shop(trip({ activities: { gym: 2 } }), makeDays(5, { feelsMax: 12 }), inventory)
+    .items.filter((it) => it.draft.category === 'activewear').map((it) => [it.label, it.buy]);
+  const kit = (name, qty) => own(name, 'activewear', { kind: '', qty });
+  for (const name of ['Workout set', 'Padel top and shorts', 'Tracksuit', 'Football kit']) equal([name, buy(kit(name, 2))], [name, []]);
+  equal(buy(kit('Workout set', 1)), [['Workout tops', 1], ['Workout shorts or leggings', 1]]);
+  // A set of just one half, or of something else, is not an outfit.
+  equal(buy(kit('Set of gym tops', 4)), [['Workout shorts or leggings', 2]]);
+  equal(buy(kit('Gym kit bag', 4)), [['Workout tops', 2], ['Workout shorts or leggings', 2]]);
 });
 
 test('shopping: says what to look for, without repeating the name', () => {

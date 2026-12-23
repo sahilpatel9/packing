@@ -154,24 +154,30 @@ const HALVES = {
   activetop: [...wordsFor('top', 'activetop'), 'top', 'tops', 'jersey', 'jerseys', 'bra', 'bras'],
   activebottom: [...wordsFor('bottom', 'activebottom'), 'bottom', 'bottoms', 'skort', 'skorts'],
 };
-// "High-top" and "low-top" describe shoes, so their "top" is not a piece of clothing.
-const SHOE_TOP = /\b(high|hi|low) tops?\b/;
-export function activewearKind(name) {
-  const t = ` ${norm(name).replace(SHOE_TOP, ' ')} `;
-  const found = Object.keys(HALVES).filter((id) => HALVES[id].some((word) => t.includes(` ${word} `)));
+// "High-top", "mid-top" and "low-top" describe shoes, so their "top" is not a piece of clothing.
+const withoutShoeTops = (text) => text.replace(/\b(high|hi|mid|low) tops?\b/g, ' ');
+const SET = /\b(sets?|kits?|outfits?|tracksuits?)\b/;
+function halvesIn(name) {
+  const t = ` ${withoutShoeTops(norm(name))} `;
+  return Object.keys(HALVES).filter((id) => HALVES[id].some((word) => t.includes(` ${word} `)));
+}
+function activewearKind(name) {
+  const found = halvesIn(name);
   return found.length === 1 ? found[0] : '';
 }
 
-// The kind to match a piece of clothing by. Activewear saved without one is judged by its name,
-// and 'other' means it is neither half of an outfit (sports socks, a running jacket).
-export function kindToMatch(item) {
-  if (item.kind || item.category !== 'activewear') return item.kind;
-  const half = activewearKind(item.name);
-  if (half) return half;
-  if (SHOE_TOP.test(norm(item.name))) return 'other';
+// The kinds to match a piece of clothing by. Activewear saved without one is judged by its name:
+// a set is both halves of an outfit, and 'other' is neither (sports socks, a running jacket).
+export function kindsToMatch(item) {
+  if (item.kind || item.category !== 'activewear') return [item.kind];
+  const halves = halvesIn(item.name);
+  if (halves.length) return halves;
+  const name = norm(item.name);
+  if (withoutShoeTops(name) !== name) return ['other'];
   const kind = within(VOCAB.kind, item.name);
   const elsewhere = kind && !['top', 'bottom', 'activewear'].includes(KIND_CATEGORY[kind.id]);
-  return elsewhere || (!kind && within(VOCAB.hint, item.name)) ? 'other' : '';
+  if (elsewhere || (!kind && within(VOCAB.hint, item.name))) return ['other'];
+  return SET.test(name) ? Object.keys(HALVES) : [''];
 }
 
 function parseQty(text) {
