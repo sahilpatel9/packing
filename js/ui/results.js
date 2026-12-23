@@ -133,11 +133,20 @@ const bagCount = (items, trip) => `${items.filter((it) => trip.checked?.[it.id])
 
 const boughtCount = (items, bought) => `${items.filter((it) => isBought(it, bought)).length} of ${items.length} bought`;
 
-// What to buy before leaving: every line your clothes cannot fill. Nothing once the trip has begun.
+// What to buy before leaving: every line your clothes cannot fill. Says so when that is nothing,
+// so the section never looks missing. Left out once the trip has begun.
 function shopping(trip, list) {
   const left = timeLeft(trip.start, todayISO());
   const { items, unrecorded } = shoppingList(list, state.inventory);
-  if (!left || !state.inventory.length || !items.length) return '';
+  if (!left || !state.inventory.length) return '';
+  const uncounted = unrecorded.length ? `<p class="hint">Not counted here, because My clothes has none recorded: ${esc(unrecorded.join(', '))}.</p>` : '';
+  if (!items.length) {
+    return `<section class="carry shop" aria-labelledby="shop-title">
+      <h2 id="shop-title">Buy before you go</h2>
+      <p class="hint">${left}. Nothing to buy: what you have in My clothes covers this trip.</p>
+      ${uncounted}
+    </section>`;
+  }
   const row = (it) => {
     const done = isBought(it, trip.bought);
     const why = `You own ${it.have || 'none'} that ${it.have === 1 ? 'suits' : 'suit'} and need ${it.need}.${it.hints.length ? ` Look for: ${it.hints.join(', ')}.` : ''}`;
@@ -158,7 +167,7 @@ function shopping(trip, list) {
     </div>
     <p class="hint">${left}. These are the clothes you are short of for this trip. Tick what you buy, then add it to My clothes and it joins your packing list.</p>
     <ul>${items.map(row).join('')}</ul>
-    ${unrecorded.length ? `<p class="hint">Not counted here, because My clothes has none recorded: ${esc(unrecorded.join(', '))}.</p>` : ''}
+    ${uncounted}
   </section>`;
 }
 

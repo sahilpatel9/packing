@@ -254,6 +254,7 @@ p.empty { padding-top: 12px; }
 .shop .to-clothes { display: none; margin: -3px 0 12px calc(22px + 2ch + 24px); }
 .shop .line.done .to-clothes { display: inline-block; }
 .shop ul + .hint { margin: 12px 0; }
+.shop h2 + .hint { margin: 8px 0 12px; }
 
 .explain { margin: -4px 0 22px; font-size: 14.5px; }
 .explain summary { width: fit-content; color: var(--accent-deep); font-weight: 550; cursor: pointer; }
