@@ -187,6 +187,18 @@ function resetForm(keep) {
   $('#item-error').hidden = true;
 }
 
+// Opens this screen with the form filled in for something just bought; only a name is left to type.
+export function draftItem(draft) {
+  resetForm(draft);
+  $('#item-qty').value = draft.qty;
+  // The screens swap on hashchange (see app.js), and a hidden field cannot take focus until then.
+  window.addEventListener('hashchange', () => {
+    $('#item-form').scrollIntoView({ block: 'start' });
+    $('#item-name').focus({ preventScroll: true });
+  }, { once: true });
+  location.hash = '#clothes';
+}
+
 function clearFilters() {
   filters = { ...NO_FILTERS };
   $('#filter-text').value = '';

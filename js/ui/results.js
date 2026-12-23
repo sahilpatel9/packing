@@ -1,9 +1,12 @@
-// The results column: weather strip, packing checklist and day-by-day outfits.
+// The results column: weather strip, shopping list, packing checklist and day-by-day outfits.
 
 import { bandLabel, COLOURS, CATEGORIES, DEFAULT_EVENINGS } from '../catalog.js';
 import { buildPackingList, isSnowy } from '../rules.js';
 import { matchInventory, planRotation } from '../rotation.js';
+import { shoppingList, isBought, timeLeft } from '../shopping.js';
+import { todayISO } from '../weather.js';
 import { state, currentTrip, upsertTrip } from '../state.js';
+import { draftItem } from './inventory.js';
 import { $, esc, plural, fmtTemp, fmtDate, tripTitle, toast } from './dom.js';
 
 export function computeList(trip) {
@@ -128,6 +131,37 @@ function line(it, checked) {
 
 const bagCount = (items, trip) => `${items.filter((it) => trip.checked?.[it.id]).length} of ${items.length} packed`;
 
+const boughtCount = (items, bought) => `${items.filter((it) => isBought(it, bought)).length} of ${items.length} bought`;
+
+// What to buy before leaving: every line your clothes cannot fill. Nothing once the trip has begun.
+function shopping(trip, list) {
+  const left = timeLeft(trip.start, todayISO());
+  const { items, unrecorded } = shoppingList(list, state.inventory);
+  if (!left || !state.inventory.length || !items.length) return '';
+  const row = (it) => {
+    const done = isBought(it, trip.bought);
+    const why = `You own ${it.have || 'none'} that ${it.have === 1 ? 'suits' : 'suit'} and need ${it.need}.${it.hints.length ? ` Look for: ${it.hints.join(', ')}.` : ''}`;
+    return `<li class="line${done ? ' done' : ''}">
+      <label>
+        <input type="checkbox" data-buy="${esc(it.id)}"${done ? ' checked' : ''}>
+        <span class="qty">${it.buy}</span>
+        <span class="what"><span class="name">${esc(it.label)}</span><span class="why">${esc(why)}</span></span>
+      </label>
+      <button type="button" class="quiet to-clothes" data-draft="${esc(it.id)}" aria-label="Add to my clothes: ${esc(it.label)}">Add to my clothes</button>
+    </li>`;
+  };
+  return `<section class="carry shop" aria-labelledby="shop-title">
+    <div class="carry-head">
+      <h2 id="shop-title">Buy before you go</h2>
+      <div class="tools"><span id="bought-count">${boughtCount(items, trip.bought)}</span>
+      <button type="button" class="quiet" id="copy-shopping">Copy list</button></div>
+    </div>
+    <p class="hint">${left}. These are the clothes you are short of for this trip. Tick what you buy, then add it to My clothes and it joins your packing list.</p>
+    <ul>${items.map(row).join('')}</ul>
+    ${unrecorded.length ? `<p class="hint">Not counted here, because My clothes has none recorded: ${esc(unrecorded.join(', '))}.</p>` : ''}
+  </section>`;
+}
+
 const wearText = (p) => (p ? `${esc(p.name)}${p.wear > 1 ? ` <span class="again">wear ${p.wear}</span>` : ''}` : '');
 
 function rotationTable(plan, days, unit) {
@@ -179,6 +213,8 @@ export function renderResults() {
     ${rail(trip.days, list.washDays, unit)}
     ${list.notes.length ? `<ul class="notes">${list.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
 
+    ${shopping(trip, list)}
+
     <section aria-labelledby="list-title">
       <div class="head-row">
         <h2 id="list-title">Packing list</h2>
@@ -229,8 +265,34 @@ function listAsText(trip) {
   return out.join('\n');
 }
 
+function shoppingAsText(trip) {
+  const { items } = shoppingList(computeList(trip), state.inventory);
+  return [`Buy before ${fmtDate(trip.start)}: ${tripTitle(trip)}`, '', ...items.map((it) =>
+    `[${isBought(it, trip.bought) ? 'x' : ' '}] ${it.buy} x ${it.label}${it.hints.length ? ` (${it.hints.join(', ')})` : ''}`)].join('\n');
+}
+
 export function initResults() {
   const root = $('#results');
+  root.addEventListener('change', (e) => {
+    const box = e.target.closest('input[data-buy]');
+    const trip = currentTrip();
+    if (!box || !trip) return;
+    const { items } = shoppingList(computeList(trip), state.inventory);
+    const bought = { ...trip.bought };
+    if (box.checked) bought[box.dataset.buy] = items.find((it) => it.id === box.dataset.buy)?.buy || 0;
+    else delete bought[box.dataset.buy];
+    // Update in place so the checkbox keeps keyboard focus.
+    upsertTrip({ ...trip, bought }, { silent: true });
+    box.closest('.line').classList.toggle('done', box.checked);
+    $('#bought-count').textContent = boughtCount(items, bought);
+  });
+  root.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-draft]');
+    const trip = currentTrip();
+    if (!btn || !trip) return;
+    const item = shoppingList(computeList(trip), state.inventory).items.find((it) => it.id === btn.dataset.draft);
+    if (item) draftItem(item.draft);
+  });
   root.addEventListener('change', (e) => {
     const box = e.target.closest('input[data-item]');
     const trip = currentTrip();
@@ -295,11 +357,12 @@ export function initResults() {
     root.querySelector(`[data-swap="${CSS.escape(was.item)}"][data-line="${CSS.escape(was.line)}"]`)?.focus({ preventScroll: true });
   });
   root.addEventListener('click', async (e) => {
-    if (!e.target.closest('#copy-list')) return;
+    const shop = e.target.closest('#copy-shopping');
+    if (!shop && !e.target.closest('#copy-list')) return;
     const trip = currentTrip();
     if (!trip) return;
     try {
-      await navigator.clipboard.writeText(listAsText(trip));
+      await navigator.clipboard.writeText(shop ? shoppingAsText(trip) : listAsText(trip));
       toast('Copied list.');
     } catch {
       toast('Copying is blocked in this browser. Select the list and copy it by hand.');

@@ -240,6 +240,16 @@ p.empty { padding-top: 12px; }
 .carry .line label { grid-template-columns: auto minmax(0, 1fr); }
 .carry .qty { display: none; }
 
+/* Things to buy: the same panel, above the packing list. */
+.shop h2 { font-size: 24px; font-weight: 550; letter-spacing: -0.03em; }
+.results section.shop { margin: 34px 0 0; }
+.shop .line { padding-bottom: 0; }
+.shop .line label { grid-template-columns: auto 2ch minmax(0, 1fr); }
+.shop .qty { display: block; }
+.shop .to-clothes { display: none; margin: -3px 0 12px calc(22px + 2ch + 24px); }
+.shop .line.done .to-clothes { display: inline-block; }
+.shop ul + .hint { margin: 12px 0; }
+
 .explain { margin: -4px 0 22px; font-size: 14.5px; }
 .explain summary { width: fit-content; color: var(--accent-deep); font-weight: 550; cursor: pointer; }
 .explain ul { display: grid; gap: 8px; max-width: 74ch; margin-top: 10px; padding: 14px 18px 14px 34px; border-radius: 14px; background: var(--tint); list-style: disc; }

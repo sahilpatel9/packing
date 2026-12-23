@@ -278,6 +278,7 @@ async function onSubmit(e) {
       days,
       checked: sameWeather(existing) ? existing.checked : {},
       pins: existing?.pins || {},
+      bought: existing?.bought || {},
     };
     state.currentId = trip.id;
     upsertTrip(trip);
