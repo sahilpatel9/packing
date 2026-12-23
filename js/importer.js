@@ -52,7 +52,7 @@ const KIND_WORDS = {
   sandals: ['sandals', 'flip flops', 'sliders', 'slides'],
   smartshoes: ['smart shoes', 'dress shoes', 'oxfords', 'brogues', 'loafers', 'heels'],
   hikingboots: ['hiking boots', 'walking boots', 'hiking shoes', 'trail shoes'],
-  activetop: ['sports top', 'gym top', 'running top', 'workout top', 'sports bra'],
+  activetop: ['sports top', 'gym top', 'running top', 'workout top', 'sports bra', 'sports bras'],
   activebottom: ['gym shorts', 'running shorts', 'sports shorts', 'gym leggings', 'sports leggings', 'running tights'],
   swimshorts: ['swim shorts', 'swimming trunks', 'trunks', 'board shorts', 'boardshorts'],
   swimsuit: ['swimsuit', 'bikini', 'swimming costume'],
@@ -151,11 +151,13 @@ function within(vocab, text) {
 // both or neither ("Padel top and shorts", "Dri-FIT").
 const wordsFor = (category, active) => [...KINDS[category].flatMap((k) => VOCAB.kind[k.id]), ...VOCAB.kind[active]];
 const HALVES = {
-  activetop: [...wordsFor('top', 'activetop'), 'top', 'tops', 'jersey', 'jerseys'],
+  activetop: [...wordsFor('top', 'activetop'), 'top', 'tops', 'jersey', 'jerseys', 'bra', 'bras'],
   activebottom: [...wordsFor('bottom', 'activebottom'), 'bottom', 'bottoms', 'skort', 'skorts'],
 };
+// "High-top" and "low-top" describe shoes, so their "top" is not a piece of clothing.
+const SHOE_TOP = /\b(high|hi|low) tops?\b/;
 export function activewearKind(name) {
-  const t = ` ${norm(name)} `;
+  const t = ` ${norm(name).replace(SHOE_TOP, ' ')} `;
   const found = Object.keys(HALVES).filter((id) => HALVES[id].some((word) => t.includes(` ${word} `)));
   return found.length === 1 ? found[0] : '';
 }
@@ -166,6 +168,7 @@ export function kindToMatch(item) {
   if (item.kind || item.category !== 'activewear') return item.kind;
   const half = activewearKind(item.name);
   if (half) return half;
+  if (SHOE_TOP.test(norm(item.name))) return 'other';
   const kind = within(VOCAB.kind, item.name);
   const elsewhere = kind && !['top', 'bottom', 'activewear'].includes(KIND_CATEGORY[kind.id]);
   return elsewhere || (!kind && within(VOCAB.hint, item.name)) ? 'other' : '';
