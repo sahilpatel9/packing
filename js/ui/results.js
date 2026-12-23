@@ -1,4 +1,4 @@
-// The results column: weather strip, shopping list, packing checklist and day-by-day outfits.
+// The trip page: title and weather, then the packing checklist, shopping list, notes and day-by-day outfits.
 
 import { bandLabel, COLOURS, CATEGORIES, DEFAULT_EVENINGS } from '../catalog.js';
 import { buildPackingList, isSnowy } from '../rules.js';
@@ -17,6 +17,9 @@ export function computeList(trip) {
 
 // The pick whose swap choices are showing: { line, item }. One at a time.
 let swapping = null;
+// Lines whose clothes are open to swap, and the trip they belong to.
+const opened = new Set();
+let shownTrip = null;
 
 export function packedCount(trip) {
   const items = computeList(trip).sections.flatMap((s) => s.items);
@@ -47,10 +50,11 @@ function tempColor(c) {
 
 // One column per day; each bar spans that day's low to high on a scale shared by the trip.
 function rail(days, washDays, unit) {
-  const TRACK = 96, GUTTER = 20;
+  const TRACK = 40, GUTTER = 18;
   const hi = Math.max(...days.map((d) => d.tMax));
   const lo = Math.min(...days.map((d) => d.tMin));
   const span = Math.max(hi - lo, 1);
+  const anyRain = days.some((d) => d.precipProb >= 20);
   return `<div class="weather"><div class="rail" role="list" aria-label="Weather for each day">${days.map((d, i) => {
     const top = GUTTER + ((hi - d.tMax) / span) * TRACK;
     const height = Math.max(6, ((d.tMax - d.tMin) / span) * TRACK);
@@ -58,19 +62,18 @@ function rail(days, washDays, unit) {
     const wetWord = isSnowy(d) ? 'snow' : 'rain';
     const label = `${fmtDate(d.date)}: ${SKY_WORDS[d.sky] || 'cloudy'}, high ${fmtTemp(d.tMax, unit)}, low ${fmtTemp(d.tMin, unit)}${rain ? `, ${rain} chance of ${wetWord}` : ''}, ${d.source === 'forecast' ? 'forecast' : 'typical for the date'}`;
     return `<div class="day ${d.source}" role="listitem" aria-label="${esc(label)}">
-      <span class="dow">${esc(fmtDate(d.date, { weekday: 'short' }))}</span>
-      <span class="dom">${esc(fmtDate(d.date, { day: 'numeric', month: 'short' }))}</span>
+      <span class="dow">${esc(fmtDate(d.date, { weekday: 'short' }))} <span class="dom">${esc(fmtDate(d.date, { day: 'numeric' }))}</span></span>
       ${icon(d.sky)}
       <div class="track" style="height:${TRACK + GUTTER * 2}px">
-        <span class="t hi" style="top:${top - 19}px">${fmtTemp(d.tMax, unit)}</span>
+        <span class="t hi" style="top:${top - 18}px">${fmtTemp(d.tMax, unit)}</span>
         <span class="bar" style="top:${top}px;height:${height}px;background:linear-gradient(${tempColor(d.tMax)}, ${tempColor(d.tMin)})"></span>
         <span class="t lo" style="top:${top + height + 2}px">${fmtTemp(d.tMin, unit)}</span>
       </div>
-      <span class="wet">${rain ? `${rain} ${wetWord}` : '&nbsp;'}</span>
+      ${anyRain ? `<span class="wet">${rain ? `${rain} ${wetWord}` : '&nbsp;'}</span>` : ''}
       ${washDays.includes(i + 1) ? '<span class="washtag">Wash</span>' : ''}
     </div>`;
   }).join('')}</div>
-  <p class="key"><span><i class="swatch forecast"></i>Forecast</span><span><i class="swatch typical"></i>Typical for the date, from the last 5 years</span></p></div>`;
+  ${days.every((d) => d.source === 'forecast') ? '' : '<p class="key"><span><i class="swatch forecast"></i>Forecast</span><span><i class="swatch typical"></i>Typical for the date, from the last 5 years</span></p>'}</div>`;
 }
 
 function gist(s, unit) {
@@ -108,13 +111,22 @@ function swapPanel(it, pick) {
 }
 
 function line(it, checked) {
-  const open = swapping && swapping.line === it.id ? it.picks?.find((p) => p.id === swapping.item) : null;
+  const isOpen = opened.has(it.id);
+  const open = isOpen && swapping && swapping.line === it.id ? it.picks?.find((p) => p.id === swapping.item) : null;
+  const named = (p) => `${dot(p.id)}<span>${esc(p.name)}${p.count > 1 ? ` ×${p.count}` : ''}</span>`;
+  // Your clothes for this line, in brief. Opening it gives each one a Swap button.
   const own = it.picks?.length ? `<div class="picks">
-      <p class="own">From your clothes${it.pinned ? ', with your swaps' : ''}</p>
-      <ul>${it.picks.map((p) => `<li class="pick">${dot(p.id)}<span>${esc(p.name)}${p.count > 1 ? ` ×${p.count}` : ''}</span>
-        <button type="button" class="swap" data-swap="${esc(p.id)}" data-line="${esc(it.id)}" aria-expanded="${open?.id === p.id}" aria-label="Swap ${esc(p.name)}">Swap</button></li>`).join('')}</ul>
-      ${open ? swapPanel(it, open) : ''}
-      ${it.pinned ? `<button type="button" class="link" data-unpin="${esc(it.id)}">Go back to the suggested picks</button>` : ''}
+      <button type="button" class="picks-toggle" data-toggle="${esc(it.id)}" aria-expanded="${isOpen}" aria-controls="picks-${esc(it.id)}">
+        <span class="brief">${it.picks.map((p) => `<span class="pick">${named(p)}</span>`).join(' ')}</span>
+        <span class="own">From your clothes${it.pinned ? ', with your swaps' : ''}</span>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="picks-open" id="picks-${esc(it.id)}"${isOpen ? '' : ' hidden'}>
+        <ul>${it.picks.map((p) => `<li class="pick">${named(p)}
+          <button type="button" class="swap" data-swap="${esc(p.id)}" data-line="${esc(it.id)}" aria-expanded="${open?.id === p.id}" aria-label="Swap ${esc(p.name)}">Swap</button></li>`).join('')}</ul>
+        ${open ? swapPanel(it, open) : ''}
+        ${it.pinned ? `<button type="button" class="link" data-unpin="${esc(it.id)}">Go back to the suggested picks</button>` : ''}
+      </div>
     </div>` : '';
   const have = it.qty - (it.short || 0);
   const short = it.short > 0
@@ -133,6 +145,13 @@ const bagCount = (items, trip) => `${items.filter((it) => trip.checked?.[it.id])
 
 const boughtCount = (items, bought) => `${items.filter((it) => isBought(it, bought)).length} of ${items.length} bought`;
 
+// The way down to "Buy before you go", which sits below the packing list. Never claims there is
+// nothing to buy: the section itself says what could not be checked.
+function buyLink(items, bought) {
+  const left = items.filter((it) => !isBought(it, bought)).length;
+  return left ? `${plural(left, 'thing')} to buy` : 'Buy before you go';
+}
+
 // What to buy before leaving: every line your clothes cannot fill. Says so when that is nothing,
 // so the section never looks missing. Left out once the trip has begun.
 function shopping(trip, list) {
@@ -147,7 +166,7 @@ function shopping(trip, list) {
   ].join('');
   if (!items.length) {
     return `<section class="carry shop" aria-labelledby="shop-title">
-      <h2 id="shop-title">Buy before you go</h2>
+      <h2 id="shop-title" tabindex="-1">Buy before you go</h2>
       <p class="hint">${left}. ${uncounted ? 'You have enough of everything the app could check against My clothes.' : 'Nothing to buy: what you have in My clothes covers this trip.'}</p>
       ${uncounted}
     </section>`;
@@ -166,7 +185,7 @@ function shopping(trip, list) {
   };
   return `<section class="carry shop" aria-labelledby="shop-title">
     <div class="carry-head">
-      <h2 id="shop-title">Buy before you go</h2>
+      <h2 id="shop-title" tabindex="-1">Buy before you go</h2>
       <div class="tools"><span id="bought-count">${boughtCount(items, trip.bought)}</span>
       <button type="button" class="quiet" id="copy-shopping">Copy list</button></div>
     </div>
@@ -207,6 +226,7 @@ export function renderResults() {
     </div>`;
     return;
   }
+  if (shownTrip !== trip.id) { opened.clear(); swapping = null; shownTrip = trip.id; }
   const unit = state.prefs.unit;
   const list = computeList(trip);
   const rotation = planRotation(list, trip.days);
@@ -216,20 +236,28 @@ export function renderResults() {
   // Two bags: the hand luggage is its own checklist, everything else is the suitcase.
   const hand = list.sections.find((s) => s.id === 'hand');
   const suitcase = list.sections.filter((s) => s.id !== 'hand');
+  const shop = shopping(trip, list);
 
   root.innerHTML = `
     <header class="trip-head">
-      <h1>${esc(tripTitle(trip))}</h1>
+      <div class="trip-title">
+        <h1>${esc(tripTitle(trip))}</h1>
+        <div class="trip-actions">
+          <button type="button" class="quiet" data-do="edit-trip">Edit trip</button>
+          <button type="button" class="quiet" data-do="new-trip">New trip</button>
+        </div>
+      </div>
       <p class="dates">${esc(fmtDate(trip.start))} to ${esc(fmtDate(trip.end, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}${where ? `, ${esc(where)}` : ''}</p>
       <p class="gist">${esc(gist(list.summary, unit))}</p>
       ${trip.note ? `<p class="trip-note"><span class="why">Your note:</span> ${esc(trip.note)}</p>` : ''}
+      ${shop || list.notes.length ? `<p class="jumps">
+        ${shop ? `<button type="button" class="link" data-jump="shop-title" id="buy-link">${buyLink(shoppingList(list, state.inventory).items, trip.bought)}</button>` : ''}
+        ${list.notes.length ? `<button type="button" class="link" data-jump="notes-title">${plural(list.notes.length, 'travel note')}</button>` : ''}
+      </p>` : ''}
     </header>
     ${rail(trip.days, list.washDays, unit)}
-    ${list.notes.length ? `<ul class="notes">${list.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
 
-    ${shopping(trip, list)}
-
-    <section aria-labelledby="list-title">
+    <section class="packing" aria-labelledby="list-title">
       <div class="head-row">
         <h2 id="list-title">Packing list</h2>
         <div class="tools"><span id="packed-count">${done} of ${items.length} packed</span>
@@ -258,6 +286,13 @@ export function renderResults() {
         </div>
       </div>
     </section>
+
+    ${shop}
+
+    ${list.notes.length ? `<section aria-labelledby="notes-title">
+      <div class="head-row"><h2 id="notes-title" tabindex="-1">Travel notes</h2></div>
+      <ul class="notes">${list.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
+    </section>` : ''}
 
     <section aria-labelledby="rota-title">
       <div class="head-row"><h2 id="rota-title">What to wear each day</h2></div>
@@ -299,6 +334,30 @@ export function initResults() {
     upsertTrip({ ...trip, bought }, { silent: true });
     box.closest('.line').classList.toggle('done', box.checked);
     $('#bought-count').textContent = boughtCount(items, bought);
+    $('#buy-link').textContent = buyLink(items, bought);
+  });
+  root.addEventListener('click', (e) => {
+    const jump = e.target.closest('[data-jump]');
+    if (jump) {
+      const title = $(`#${jump.dataset.jump}`);
+      title.scrollIntoView();
+      title.focus({ preventScroll: true });
+    }
+    // Opened in place, so nothing else on the page moves or loses focus.
+    const toggle = e.target.closest('[data-toggle]');
+    if (!toggle) return;
+    const id = toggle.dataset.toggle;
+    const show = !opened.has(id);
+    if (show) opened.add(id);
+    else opened.delete(id);
+    const panel = toggle.nextElementSibling;
+    toggle.setAttribute('aria-expanded', String(show));
+    panel.hidden = !show;
+    if (!show && swapping?.line === id) {
+      swapping = null;
+      $('.swap-panel', panel)?.remove();
+      $('[data-swap][aria-expanded="true"]', panel)?.setAttribute('aria-expanded', 'false');
+    }
   });
   root.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-draft]');

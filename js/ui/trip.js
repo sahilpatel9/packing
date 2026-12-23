@@ -15,6 +15,10 @@ let matches = [];
 let searchSeq = 0;
 let searchTimer;
 let noteTimer;
+// Once a trip has its list the form folds away, so the list comes first. Edit trip brings it back.
+let editing = false;
+// The rebuild waiting for its weather, if any. `closed` means the form was put away meanwhile.
+let building = null;
 // What the description box last ticked, so editing the words only changes what the words set.
 let seen = { types: [], activities: {} };
 
@@ -62,11 +66,16 @@ export function initTripForm() {
   const form = $('#trip-form');
   form.addEventListener('change', onChange);
   form.addEventListener('submit', onSubmit);
-  $('#new-trip').addEventListener('click', () => {
-    state.currentId = null;
-    fillForm(null);
-    notify();
-    $('#place-input').focus();
+  $('#new-trip').addEventListener('click', startNew);
+  $('#close-form').addEventListener('click', closeForm);
+  $('#results').addEventListener('click', (e) => {
+    if (e.target.closest('[data-do="new-trip"]')) return startNew();
+    if (!e.target.closest('[data-do="edit-trip"]')) return;
+    editing = true;
+    fillForm(currentTrip());
+    renderForm();
+    window.scrollTo(0, 0);
+    $('#form-title').focus({ preventScroll: true });
   });
 
   $('#trips-list').addEventListener('click', (e) => {
@@ -76,15 +85,75 @@ export function initTripForm() {
     if (!trip) return;
     if (btn.dataset.do === 'open') {
       state.currentId = trip.id;
+      cancelBuild();
+      editing = false;
       fillForm(trip);
       location.hash = '#plan';
       notify();
+      window.scrollTo(0, 0);
     } else {
       const before = state.trips;
       setTrips(before.filter((t) => t.id !== trip.id));
       toast(`Deleted "${tripTitle(trip)}".`, () => setTrips(before));
     }
   });
+}
+
+function startNew() {
+  state.currentId = null;
+  cancelBuild();
+  editing = false;
+  fillForm(null);
+  notify();
+  window.scrollTo(0, 0);
+  $('#place-input').focus({ preventScroll: true });
+}
+
+function closeForm() {
+  clearTimeout(noteTimer);
+  onChange(); // a description typed a moment ago may not be saved yet
+  // Leaving without a new place or dates stops their rebuild; one for this same trip can finish quietly.
+  if (building && isFor(currentTrip(), building)) building.closed = true;
+  else cancelBuild();
+  fold();
+}
+
+function cancelBuild() {
+  if (!building) return;
+  building = null;
+  $('#build').disabled = false;
+  $('#build').textContent = buildLabel();
+}
+
+// Folds the form away, with the keyboard left on the button that brings it back.
+function fold() {
+  editing = false;
+  fillForm(currentTrip());
+  renderForm();
+  if ($('#view-plan').hidden) return; // another screen is showing: leave it where it is
+  window.scrollTo(0, 0);
+  $('[data-do="edit-trip"]')?.focus({ preventScroll: true });
+}
+
+const buildLabel = () => (currentTrip() ? 'Rebuild packing list' : 'Build packing list');
+
+export function renderForm() {
+  const trip = currentTrip();
+  if (!trip) editing = false;
+  const folded = Boolean(trip) && !editing;
+  $('#trip-form').hidden = folded;
+  $('#view-plan').classList.toggle('folded', folded);
+  $('#form-title').textContent = trip ? 'Edit trip' : 'Where are you going?';
+  if (!$('#build').disabled) $('#build').textContent = buildLabel();
+  $('#new-trip').hidden = !trip;
+  renderClose();
+}
+
+// A new place or new dates need new weather, so they are not saved until the list is rebuilt.
+function renderClose() {
+  const trip = currentTrip();
+  $('#close-form').hidden = !trip;
+  $('#close-form').textContent = !trip || sameWeather(trip) ? 'Done' : 'Discard changes';
 }
 
 async function runSearch(q) {
@@ -117,6 +186,7 @@ function setPicked(place) {
   $('#place-picked').hidden = !place;
   $('#place-name').textContent = place ? placeLine(place) : '';
   if (!place) $('#place-input').value = '';
+  renderClose();
 }
 
 // Ticks or unticks only what changed in the description since it was last read:
@@ -164,7 +234,7 @@ function syncForm() {
   $('#every-row').hidden = mode === 'none';
   $('#style-help').textContent = PACK_STYLES.find((s) => s.id === $('input[name="style"]:checked')?.value)?.help || '';
   $('#evening-help').textContent = eveningHelp(n);
-  $('#new-trip').hidden = !currentTrip();
+  renderClose();
 }
 
 // Says what the evening choice means for this trip, in its own numbers once the dates are known.
@@ -245,7 +315,8 @@ function validate() {
   return '';
 }
 
-const sameWeather = (trip) => trip && picked && trip.place.id === picked.id && trip.start === $('#start').value && trip.end === $('#end').value;
+const isFor = (trip, { place, start, end }) => trip && place && trip.place.id === place.id && trip.start === start && trip.end === end;
+const sameWeather = (trip) => isFor(trip, { place: picked, start: $('#start').value, end: $('#end').value });
 
 // Changing activities, laundry and so on updates the list at once: no new weather is needed.
 function onChange() {
@@ -263,37 +334,56 @@ async function onSubmit(e) {
   const btn = $('#build');
   btn.disabled = true;
   btn.textContent = 'Checking the weather…';
+  // The place and dates as they were when the button was pressed: the form can change while the weather loads.
+  const run = { place: picked, start: $('#start').value, end: $('#end').value, closed: false };
+  building = run;
+  const { place, start, end } = run;
+  const id = currentTrip()?.id;
   try {
-    const start = $('#start').value;
-    const end = $('#end').value;
-    const days = await fetchTripWeather(picked, start, end);
+    const days = await fetchTripWeather(place, start, end);
     const existing = currentTrip();
+    // Cancelled, or the trip was deleted while waiting.
+    if (building !== run || existing?.id !== id) return;
     const trip = {
-      id: existing?.id || uid(),
+      ...(run.closed ? existing : readForm()),
+      id: id || uid(),
       createdAt: existing?.createdAt || Date.now(),
-      place: picked,
+      place,
       start,
       end,
-      ...readForm(),
       days,
-      checked: sameWeather(existing) ? existing.checked : {},
+      checked: isFor(existing, run) ? existing.checked : {},
       pins: existing?.pins || {},
       bought: existing?.bought || {},
     };
     state.currentId = trip.id;
-    upsertTrip(trip);
-    syncForm();
-    if (window.matchMedia('(max-width: 860px)').matches) $('#results').scrollIntoView({ behavior: 'smooth' });
+    if (run.closed) {
+      keepFocus(() => upsertTrip(trip));
+    } else {
+      upsertTrip(trip);
+      fold();
+    }
   } catch (err) {
-    showError(err.message || 'Something went wrong building the list. Try again.');
+    if (building !== run) return;
+    const message = err.message || 'Something went wrong building the list. Try again.';
+    if (run.closed) toast(message);
+    else showError(message);
   } finally {
-    btn.disabled = false;
-    btn.textContent = 'Build packing list';
+    if (building === run) cancelBuild(); // finished: free the button
   }
 }
 
+// Redrawing the list replaces whatever had the keyboard, so hand it to the same control again.
+function keepFocus(redraw) {
+  const el = document.activeElement;
+  const inList = el?.closest('#results');
+  const same = inList && [...el.attributes].filter((a) => a.name === 'id' || a.name.startsWith('data-'))
+    .map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+  redraw();
+  if (same) $(`#results ${same}`)?.focus({ preventScroll: true });
+}
+
 export function renderTrips() {
-  $('#new-trip').hidden = !currentTrip();
   const root = $('#trips-list');
   if (!state.trips.length) {
     root.innerHTML = '<p class="empty">No saved trips yet. Build a packing list and it is kept here automatically. <a href="#plan">Plan a trip</a></p>';

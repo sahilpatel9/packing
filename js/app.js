@@ -4,7 +4,7 @@ import { state, subscribe, setUnit, setTheme } from './state.js';
 import { watchForUpdate } from './update.js';
 import { reopenAfterReload } from './store.js';
 import { $, $$ } from './ui/dom.js';
-import { initTripForm, renderTrips } from './ui/trip.js';
+import { initTripForm, renderForm, renderTrips } from './ui/trip.js';
 import { initResults, renderResults } from './ui/results.js';
 import { initInventory, renderInventory } from './ui/inventory.js';
 
@@ -34,6 +34,7 @@ function renderTheme() {
 function renderAll() {
   renderTheme();
   renderUnits();
+  renderForm();
   renderResults();
   renderInventory();
   renderTrips();

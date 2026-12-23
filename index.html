@@ -60,7 +60,7 @@ if ('serviceWorker' in navigator) {
   <!-- Plan a trip -->
   <section id="view-plan" class="plan">
     <form id="trip-form" class="ticket" novalidate>
-      <h1>Where are you going?</h1>
+      <h1 id="form-title" tabindex="-1">Where are you going?</h1>
 
       <div class="field" id="place-field">
         <label for="place-input">Destination</label>
@@ -122,6 +122,7 @@ if ('serviceWorker' in navigator) {
       <p class="error" id="form-error" role="alert" hidden></p>
       <div class="actions">
         <button type="submit" class="primary" id="build">Build packing list</button>
+        <button type="button" class="secondary" id="close-form" hidden>Done</button>
         <button type="button" class="link" id="new-trip" hidden>Start a new trip</button>
       </div>
     </form>

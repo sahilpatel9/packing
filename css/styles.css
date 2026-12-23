@@ -20,10 +20,10 @@
   --on-accent: light-dark(#ffffff, #0a1730);
   --accent-deep: light-dark(#0f4fa8, #b3d5ff);
   --tint: light-dark(#d6e7fb, #27457a);
-  --alert: light-dark(#c4321f, #ff9a8a);
+  --alert: light-dark(#b32a18, #ff9a8a);
   --panel: linear-gradient(165deg, light-dark(#2257a8, #2c5391), light-dark(#15376f, #1e3a68));
   --panel-ink: #f3f7fc;
-  --panel-muted: #b4c4dc;
+  --panel-muted: #d2deef;
   --stripes: repeating-linear-gradient(135deg, #000 0 3px, transparent 3px 5.5px);
 }
 
@@ -49,6 +49,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 a { color: var(--accent-deep); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
 a:hover { text-decoration-color: currentColor; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[tabindex='-1']:focus { outline: none; } /* headings the page moves you to */
 
 /* ---- Header */
 .top {
@@ -85,6 +86,8 @@ main { padding: clamp(20px, 3vw, 40px) max(4vw, 16px) 96px; }
 .solo { max-width: 760px; margin: 0 auto; }
 .solo > h1 { margin-bottom: 20px; font-size: 34px; font-weight: 550; letter-spacing: -0.03em; }
 @media (max-width: 860px) { .plan { grid-template-columns: minmax(0, 1fr); } }
+/* With its list built, a trip has the page to itself. */
+.plan.folded { grid-template-columns: minmax(0, 1fr); max-width: 1040px; }
 
 /* ---- Form panel */
 .ticket {
@@ -194,30 +197,39 @@ button.secondary:hover { background: color-mix(in srgb, var(--tint) 80%, var(--a
 p.empty { padding-top: 12px; }
 
 .trip-head h1 { font-size: clamp(34px, 5.2vw, 60px); font-weight: 550; font-stretch: 90%; line-height: 1.02; letter-spacing: -0.04em; }
+.trip-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.trip-title h1 { min-width: 0; overflow-wrap: anywhere; }
+.trip-actions { display: flex; gap: 8px; }
+.trip-actions button.quiet { min-height: 38px; background: var(--surface); } /* white, so they show against the sky */
+.trip-actions button.quiet:hover { background: var(--tint); }
+.plan:not(.folded) .trip-actions { display: none; } /* the open form has its own */
+.jumps { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 6px; }
+.jumps button.link { min-height: 44px; font-size: 15px; }
 .dates { margin-top: 12px; font-size: 15px; font-weight: 550; }
 .gist { margin-top: 2px; max-width: 70ch; color: var(--muted); font-size: 15px; }
 
 /* The weather strip: a dark panel where bar colour is the temperature. */
-.weather { margin-top: 24px; padding: 20px 8px 14px; border-radius: 20px; background: var(--panel); color: var(--panel-ink); box-shadow: 0 18px 40px -24px rgb(15 60 130 / 0.55); }
-.rail { display: flex; padding: 0 8px 8px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.25) transparent; }
-.day { flex: 1 0 56px; max-width: 96px; display: grid; align-content: start; justify-items: center; gap: 1px; text-align: center; }
-.dow { font-size: 15px; font-weight: 600; line-height: 1.2; }
-.dom { color: var(--panel-muted); font-size: 12px; white-space: nowrap; }
-.day svg { margin-top: 10px; opacity: 0.9; }
+.weather { margin-top: 8px; padding: 14px 8px 12px; border-radius: 20px; background: var(--panel); color: var(--panel-ink); box-shadow: 0 18px 40px -24px rgb(15 60 130 / 0.55); }
+.rail { display: flex; padding: 0 8px 4px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.25) transparent; }
+.day { flex: 1 0 58px; max-width: 150px; display: grid; align-content: start; justify-items: center; gap: 1px; text-align: center; }
+.dow { font-size: 14px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.dom { color: var(--panel-muted); font-weight: 450; font-variant-numeric: tabular-nums; }
+.day svg { margin-top: 4px; }
 .track { position: relative; width: 100%; }
 .track .bar { position: absolute; left: 50%; width: 12px; translate: -50% 0; border-radius: 6px; }
 .day.typical .bar, .swatch.typical { -webkit-mask-image: var(--stripes); mask-image: var(--stripes); }
 .track .t { position: absolute; left: 0; right: 0; font-size: 13px; line-height: 17px; font-variant-numeric: tabular-nums; }
 .track .hi { font-weight: 600; }
 .track .lo { color: var(--panel-muted); }
-.wet { color: #c3deff; font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+.wet { color: #d3e7ff; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 .washtag { display: inline-block; padding: 0 8px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 18px; white-space: nowrap; }
 .day .washtag { margin-top: 4px; }
-.key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 14px 0; color: var(--panel-muted); font-size: 12px; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 14px 0; color: var(--panel-muted); font-size: 12.5px; }
 .key span { display: inline-flex; align-items: center; gap: 6px; }
 .swatch { flex: none; width: 10px; height: 14px; border-radius: 5px; background: var(--panel-ink); }
 
-.notes { display: grid; gap: 6px; margin-top: 14px; padding: 14px 18px; border-radius: 16px; background: var(--tint); font-size: 15px; }
+.results section.packing { margin-top: 30px; }
+.notes { display: grid; gap: 6px; padding: 14px 18px; border-radius: 16px; background: var(--tint); font-size: 15px; }
 
 .head-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 12px; }
 .head-row h2 { font-size: 24px; font-weight: 550; letter-spacing: -0.03em; }
@@ -247,7 +259,7 @@ p.empty { padding-top: 12px; }
 
 /* Things to buy: the same panel, above the packing list. */
 .shop h2 { font-size: 24px; font-weight: 550; letter-spacing: -0.03em; }
-.results section.shop { margin: 34px 0 0; }
+.results section.shop { margin: 14px 0 0; }
 .shop .line { padding-bottom: 0; }
 .shop .line label { grid-template-columns: auto 2ch minmax(0, 1fr); }
 .shop .qty { display: block; }
@@ -273,24 +285,38 @@ p.empty { padding-top: 12px; }
 .why { color: var(--muted); }
 .own { color: var(--accent-deep); font-weight: 500; }
 .short { color: var(--alert); font-weight: 550; }
-.line.done .name { text-decoration: line-through; }
-.line.done .qty, .line.done .what, .line.done .picks { opacity: 0.42; }
+/* Ticked lines step back by colour, not by fading, so they can still be read. */
+.line.done .name { color: var(--muted); font-weight: 450; text-decoration: line-through; }
+.line.done .qty, .line.done .own, .line.done .short { color: var(--muted); }
+.line.done .dot { opacity: 0.5; }
 
-/* The clothes of yours suggested for a line, each with a way to exchange it. */
-.picks { margin: -7px 0 12px; padding-left: calc(22px + 2ch + 24px); }
+/* The clothes of yours suggested for a line: named in brief, and opened to exchange one. */
+.picks { margin: -9px 0 6px; padding-left: calc(22px + 2ch + 24px); }
 .carry .picks { padding-left: 34px; }
-.picks > ul { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
-.pick { display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 2px 3px 2px 10px; border-radius: 999px; background: var(--field); font-size: 13.5px; }
-.pick > span:not(.dot) { overflow-wrap: anywhere; }
-button.swap { flex: none; min-height: 26px; padding: 2px 10px; border: 0; border-radius: 999px; background: var(--surface); color: var(--accent-deep); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.picks-toggle {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  width: calc(100% + 10px); min-height: 44px; margin-left: -10px; padding: 7px 10px;
+  border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.picks-toggle:hover, .picks-toggle[aria-expanded='true'] { background: var(--field); }
+.picks-toggle svg { color: var(--accent-deep); transition: rotate 0.15s; }
+.picks-toggle[aria-expanded='true'] svg { rotate: 180deg; }
+.picks-toggle[aria-expanded='true'] .brief, .picks-toggle[aria-expanded='false'] .own { display: none; }
+.brief { display: flex; flex-wrap: wrap; gap: 3px 14px; }
+.pick { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.pick > span:not(.dot) { min-width: 0; overflow-wrap: anywhere; }
+.picks-open { padding: 4px 0 8px; }
+.picks-open .pick { min-height: 52px; font-size: 14.5px; }
+button.swap { flex: none; min-width: 72px; min-height: 44px; margin-left: auto; padding: 6px 16px; border: 0; border-radius: 999px; background: var(--tint); color: var(--accent-deep); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 button.swap:hover, button.swap[aria-expanded='true'] { background: var(--accent); color: var(--on-accent); }
+.picks-open button.link { min-height: 44px; }
 .swap-panel { margin-top: 8px; padding: 12px 14px 6px; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); }
 .swap-title { font-size: 14px; font-weight: 600; }
 .swap-list { max-height: 264px; margin: 6px -6px; padding: 0 0 4px; overflow-y: auto; overscroll-behavior: contain; }
 .swap-list ul { display: grid; }
 .swap-panel .why { margin-top: 6px; }
 .swap-list .why { margin: 8px 6px 2px; }
-button.option { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 36px; padding: 6px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+button.option { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 6px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
 button.option:hover { background: var(--field); }
 .option .note { margin-left: auto; padding-left: 10px; color: var(--muted); font-size: 12.5px; text-align: right; }
 
@@ -310,6 +336,7 @@ button.option:hover { background: var(--field); }
 .toast button { margin-left: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 @media (max-width: 600px) {
+  .trip-actions button.quiet, .packing .tools button.quiet, .shop button.quiet { min-height: 44px; padding-inline: 18px; }
   .rota thead { display: none; }
   .rota tr { display: grid; padding: 10px 0; border-bottom: 1px solid var(--rule); }
   .rota td { display: flow-root; padding: 2px 0 2px 5.5em; border: 0; }
