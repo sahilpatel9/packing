@@ -74,8 +74,10 @@ test('safari: neutral colours are picked first from your clothes', () => {
 // ---- Sport and golf
 test('sport: one kit per session, fewer with laundry, and shared trainers with the gym', () => {
   const days = makeDays(8);
-  equal(qty(buildPackingList(trip({ activities: { sport: 6 } }), days), 'sport-kit'), 6);
-  equal(qty(buildPackingList(trip({ activities: { sport: 6 }, laundry: { mode: 'machine', every: 2 } }), days), 'sport-kit'), 2);
+  equal(qty(buildPackingList(trip({ activities: { sport: 6 } }), days), 'sport-tops'), 6);
+  equal(qty(buildPackingList(trip({ activities: { sport: 6 } }), days), 'sport-shorts'), 6);
+  equal(qty(buildPackingList(trip({ activities: { sport: 6 }, laundry: { mode: 'machine', every: 2 } }), days), 'sport-tops'), 2);
+  equal(qty(buildPackingList(trip({ activities: { sport: 6 }, laundry: { mode: 'machine', every: 2 } }), days), 'sport-shorts'), 2);
   const both = buildPackingList(trip({ activities: { sport: 2, gym: 2 } }), days);
   equal(ids(both).filter((id) => id === 'gym-shoes').length, 1);
 });

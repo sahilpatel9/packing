@@ -83,8 +83,10 @@ test('a wet day with snow counts as snow, not rain', () => {
 
 test('gym sessions: one set each, fewer with laundry', () => {
   const days = makeDays(7);
-  equal(qty(buildPackingList(trip({ activities: { gym: 3 } }), days), 'gym-kit'), 3);
-  equal(qty(buildPackingList(trip({ activities: { gym: 3 }, laundry: { mode: 'machine', every: 2 } }), days), 'gym-kit'), 2);
+  equal(qty(buildPackingList(trip({ activities: { gym: 3 } }), days), 'gym-tops'), 3);
+  equal(qty(buildPackingList(trip({ activities: { gym: 3 } }), days), 'gym-shorts'), 3);
+  equal(qty(buildPackingList(trip({ activities: { gym: 3 }, laundry: { mode: 'machine', every: 2 } }), days), 'gym-tops'), 2);
+  equal(qty(buildPackingList(trip({ activities: { gym: 3 }, laundry: { mode: 'machine', every: 2 } }), days), 'gym-shorts'), 2);
 });
 
 test('meetings add smart shirts in place of casual tops', () => {

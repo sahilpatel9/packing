@@ -28,6 +28,37 @@ test('shopping: types with nothing recorded are named, not put on the list', () 
   assert(!items.some((it) => it.id === 'swimwear' || it.id === 'socks'));
 });
 
+test('shopping: clothing it cannot check against your clothes is named', () => {
+  const freezing = makeDays(5, { feelsMax: -2, feelsMin: -8, snow: 3 });
+  const { unchecked } = shop(trip({ activities: { ski: 3 } }), freezing, [own('Tee', 'top', { kind: 'tshirt' })]);
+  equal(unchecked, [
+    'Cap or sun hat',
+    'Thermal base layers (top and leggings)',
+    'Ski jacket and ski trousers',
+    'Pairs of ski socks',
+    'Ski gloves, goggles and neck warmer',
+    'Warm hat, gloves and scarf',
+  ]);
+});
+
+test('shopping: a cap is named to check, but gear and toiletries are not', () => {
+  const tee = [own('Tee', 'top', { kind: 'tshirt' })];
+  equal(shop(trip({ types: ['beach'] }), hot(5), tee).unchecked, ['Cap or sun hat']);
+  equal(shop(trip({ activities: { golf: 1 } }), makeDays(5, { feelsMax: 12 }), tee).unchecked, ['Golf shoes', 'Golf glove, balls and cap']);
+});
+
+test('shopping: sports tops do not stand in for sports shorts', () => {
+  const tops = [own('Gym top', 'activewear', { kind: 'activetop', qty: 9 })];
+  for (const [activities, shorts, socks] of [
+    [{ gym: 2 }, 'Workout shorts or leggings', 'Pairs of workout socks'],
+    [{ sport: 2 }, 'Sports shorts or leggings', 'Pairs of sports socks'],
+  ]) {
+    const { items, unchecked } = shop(trip({ activities }), makeDays(5, { feelsMax: 12 }), tops);
+    equal(items.filter((it) => it.draft.category === 'activewear').map((it) => [it.label, it.buy]), [[shorts, 2]]);
+    assert(unchecked.includes(socks), socks);
+  }
+});
+
 test('shopping: says what to look for, without repeating the name', () => {
   const wet = hot(5, { precipProb: 80 });
   const { items } = shop(trip({ evenings: 'some' }), wet, [own('Blazer', 'outerwear', { kind: 'blazer' }), own('Sandals', 'shoes', { kind: 'sandals' })]);

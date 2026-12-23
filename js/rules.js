@@ -107,6 +107,8 @@ export function buildPackingList(trip, days) {
 
   // `hand` is the hand luggage; every other section goes in the suitcase.
   const sec = { hand: [], clothes: [], evening: [], layers: [], shoes: [], activity: [], accessories: [], toiletries: [], laundry: [] };
+  // A line with a `slot` is matched to clothes you own. One you wear but that the app has no way to
+  // match is marked `worn`, so the shopping list can say it was not checked.
   const add = (section, id, label, qty, why, extra = {}) => {
     if (qty > 0) sec[section].push({ id, label, qty, why, ...extra });
   };
@@ -215,7 +217,7 @@ export function buildPackingList(trip, days) {
   const thermalDays = Math.max(w.bands.freezing, act.ski || 0);
   if (thermalDays > 0) {
     add('layers', 'thermals', 'Thermal base layers (top and leggings)', clamp(Math.ceil(perCycle(thermalDays) / 3), 1, 3),
-      act.ski ? `${plural(act.ski, 'day')} on the slopes` : `${plural(w.bands.freezing, 'day')} below freezing`);
+      act.ski ? `${plural(act.ski, 'day')} on the slopes` : `${plural(w.bands.freezing, 'day')} below freezing`, { worn: true });
   }
   const wet = w.rainy > 0 || w.snowy > 0;
   const coat = { freezing: 'Insulated winter coat', cold: 'Warm coat', cool: 'Jacket' }[w.coldest];
@@ -266,19 +268,20 @@ export function buildPackingList(trip, days) {
     add('activity', 'biz-blazer', 'Blazer', 1, 'for meetings', { slot: { category: 'outerwear', kinds: ['blazer'], tags: ['smart'] } });
   }
   if (act.formal) {
-    add('activity', 'formal-outfit', 'Formal outfit', act.formal >= 3 ? 2 : 1, `${plural(act.formal, 'formal event')}`);
+    add('activity', 'formal-outfit', 'Formal outfit', act.formal >= 3 ? 2 : 1, `${plural(act.formal, 'formal event')}`, { worn: true });
   }
-  if (act.gym) {
-    const sets = perCycle(Math.min(act.gym, n));
-    add('activity', 'gym-kit', 'Workout sets (top, shorts, sports socks)', sets,
-      washing ? `${plural(act.gym, 'session')}, washed between` : `${plural(act.gym, 'session')}, one set each`,
-      { slot: { category: 'activewear' } });
-  }
+  // A top and shorts are separate lines, so owning plenty of one never hides a lack of the other.
+  const kit = (id, name, count, sessions) => {
+    const sets = perCycle(Math.min(count, n));
+    const why = washing ? `${sessions}, washed between` : `${sessions}, a fresh one each time`;
+    const piece = (kind) => ({ slot: { category: 'activewear', kinds: [kind], prefer: ['active'] } });
+    add('activity', `${id}-tops`, `${name} tops`, sets, why, piece('activetop'));
+    add('activity', `${id}-shorts`, `${name} shorts or leggings`, sets, why, piece('activebottom'));
+    add('activity', `${id}-socks`, `Pairs of ${name.toLowerCase()} socks`, sets, why, { worn: true });
+  };
+  if (act.gym) kit('gym', 'Workout', act.gym, plural(act.gym, 'session'));
   if (act.sport) {
-    const sets = perCycle(Math.min(act.sport, n));
-    add('activity', 'sport-kit', 'Sports kit sets (top, shorts, sports socks)', sets,
-      washing ? `${plural(act.sport, 'session')} of sport, washed between` : `${plural(act.sport, 'session')} of sport, one set each`,
-      { slot: { category: 'activewear' } });
+    kit('sport', 'Sports', act.sport, `${plural(act.sport, 'session')} of sport`);
     add('activity', 'sport-gear', 'Racket, ball or other gear', 1, 'unless you are hiring it there');
   }
   if (act.gym || act.sport) {
@@ -292,15 +295,15 @@ export function buildPackingList(trip, days) {
       { slot: { category: 'top', kinds: ['polo'], warmth: ['light', 'mid'] } });
     add('activity', 'golf-bottoms', 'Golf trousers or tailored shorts', rounds > 2 ? 2 : 1, 'jeans are not allowed on most courses',
       { slot: { category: 'bottom', kinds: ['trousers', 'shorts'], avoid: ['denim'] } });
-    add('activity', 'golf-shoes', 'Golf shoes', 1, 'or trainers, if the course allows them');
-    add('activity', 'golf-kit', 'Golf glove, balls and cap', 1, 'clubs can usually be hired at the course');
+    add('activity', 'golf-shoes', 'Golf shoes', 1, 'or trainers, if the course allows them', { worn: true });
+    add('activity', 'golf-kit', 'Golf glove, balls and cap', 1, 'clubs can usually be hired at the course', { worn: true });
   }
   if (act.hiking) {
     const hikes = perCycle(Math.min(act.hiking, n));
     add('activity', 'hike-tops', 'Quick-dry hiking tops', hikes, `${plural(act.hiking, 'day')} of hiking`,
       { slot: { category: 'activewear', kinds: ['activetop'], prefer: ['active'], materials: ['synthetic', 'wool'] } });
-    add('activity', 'hike-trousers', 'Hiking trousers or shorts', hikes > 3 ? 2 : 1, 'fine to re-wear on the trail');
-    add('activity', 'hike-socks', 'Pairs of hiking socks', hikes, 'a dry pair for each hike');
+    add('activity', 'hike-trousers', 'Hiking trousers or shorts', hikes > 3 ? 2 : 1, 'fine to re-wear on the trail', { worn: true });
+    add('activity', 'hike-socks', 'Pairs of hiking socks', hikes, 'a dry pair for each hike', { worn: true });
     add('activity', 'hike-boots', 'Hiking boots or trail shoes', 1, 'for uneven ground',
       { slot: { category: 'shoes', kinds: ['hikingboots', 'trainers'], tags: ['active'], prefer: ['waterproof'] } });
     add('activity', 'hike-pack', 'Daypack and water bottle', 1, 'for carrying layers, water and food');
@@ -312,13 +315,13 @@ export function buildPackingList(trip, days) {
     add('activity', 'swim-towel', 'Quick-dry towel', 1, 'pool and beach towels are not always provided');
   }
   if (act.ski) {
-    add('activity', 'ski-shell', 'Ski jacket and ski trousers', 1, `${plural(act.ski, 'day')} of skiing`);
-    add('activity', 'ski-socks', 'Pairs of ski socks', Math.min(perCycle(act.ski), 4), 'a dry pair each day');
-    add('activity', 'ski-kit', 'Ski gloves, goggles and neck warmer', 1, 'cold, glare and wind on the lifts');
+    add('activity', 'ski-shell', 'Ski jacket and ski trousers', 1, `${plural(act.ski, 'day')} of skiing`, { worn: true });
+    add('activity', 'ski-socks', 'Pairs of ski socks', Math.min(perCycle(act.ski), 4), 'a dry pair each day', { worn: true });
+    add('activity', 'ski-kit', 'Ski gloves, goggles and neck warmer', 1, 'cold, glare and wind on the lifts', { worn: true });
   }
 
   // ---- Accessories
-  if (w.coldDays > 0) add('accessories', 'cold-kit', 'Warm hat, gloves and scarf', 1, `${plural(w.coldDays, 'cold day')}`);
+  if (w.coldDays > 0) add('accessories', 'cold-kit', 'Warm hat, gloves and scarf', 1, `${plural(w.coldDays, 'cold day')}`, { worn: true });
   if (w.rainy > 0 && (is('city', 'business', 'family') || !kinds.size)) {
     add('accessories', 'umbrella', 'Compact umbrella', 1, `rain likely on ${plural(w.rainy, 'day')}`);
   }
@@ -381,7 +384,7 @@ export function buildPackingList(trip, days) {
   if (sunWhy || w.bands.hot + w.bands.warm > 0 || is('beach', 'safari')) {
     add('hand', 'sun-cream', 'Sun cream, travel size', 1, `${sunWhy || 'warm days outside'}; 100 ml or less to pass airport security`);
     add('hand', 'sun-hat', 'Cap or sun hat', 1,
-      is('safari') ? 'open safari vehicles give little shade' : w.bands.hot > 0 ? 'long stretches in direct sun' : 'for sun on days out');
+      is('safari') ? 'open safari vehicles give little shade' : w.bands.hot > 0 ? 'long stretches in direct sun' : 'for sun on days out', { worn: true });
   }
 
   // ---- Notes

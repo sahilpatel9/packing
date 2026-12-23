@@ -24,9 +24,11 @@ const tagsFor = (slot) => [...new Set([...(slot.tags || []), ...(slot.prefer || 
 //   items:      [{ id, label, buy, have, need, hints, draft }], where draft fills in the Add clothes form
 //   unrecorded: types the trip calls for that have nothing under My clothes. They may just not
 //               have been added yet, so they are named rather than put on the list.
+//   unchecked:  labels of things to wear that cannot be matched to your clothes, such as ski wear
 export function shoppingList(list, inventory) {
   const recorded = new Set(inventory.map((it) => it.category));
-  const lines = list.sections.flatMap((s) => s.items).filter((it) => it.slot);
+  const all = list.sections.flatMap((s) => s.items);
+  const lines = all.filter((it) => it.slot);
   const items = lines.filter((it) => it.short > 0).map((it) => ({
     id: it.id,
     label: it.label,
@@ -43,7 +45,11 @@ export function shoppingList(list, inventory) {
     },
   }));
   const missing = new Set(lines.map((it) => it.slot.category).filter((c) => !recorded.has(c)));
-  return { items, unrecorded: CATEGORIES.filter((c) => missing.has(c.id)).map((c) => c.label.toLowerCase()) };
+  return {
+    items,
+    unrecorded: CATEGORIES.filter((c) => missing.has(c.id)).map((c) => c.label.toLowerCase()),
+    unchecked: all.filter((it) => it.worn).map((it) => it.label),
+  };
 }
 
 // `bought` holds how many were bought for each line, so needing more later unticks it.

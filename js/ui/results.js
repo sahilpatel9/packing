@@ -137,13 +137,18 @@ const boughtCount = (items, bought) => `${items.filter((it) => isBought(it, boug
 // so the section never looks missing. Left out once the trip has begun.
 function shopping(trip, list) {
   const left = timeLeft(trip.start, todayISO());
-  const { items, unrecorded } = shoppingList(list, state.inventory);
+  const { items, unrecorded, unchecked } = shoppingList(list, state.inventory);
   if (!left || !state.inventory.length) return '';
-  const uncounted = unrecorded.length ? `<p class="hint">Not counted here, because My clothes has none recorded: ${esc(unrecorded.join(', '))}.</p>` : '';
+  // What was left out of the sum, so the section never claims to cover more than it looked at.
+  const uncounted = [
+    unrecorded.length ? `<p class="hint">Not counted here, because My clothes has none recorded: ${esc(unrecorded.join(', '))}.</p>` : '',
+    unchecked.length ? `<p class="hint">Check these yourself, because the app cannot match them to your clothes:</p>
+      <ul class="unchecked">${unchecked.map((label) => `<li>${esc(label)}</li>`).join('')}</ul>` : '',
+  ].join('');
   if (!items.length) {
     return `<section class="carry shop" aria-labelledby="shop-title">
       <h2 id="shop-title">Buy before you go</h2>
-      <p class="hint">${left}. Nothing to buy: what you have in My clothes covers this trip.</p>
+      <p class="hint">${left}. ${uncounted ? 'You have enough of everything the app could check against My clothes.' : 'Nothing to buy: what you have in My clothes covers this trip.'}</p>
       ${uncounted}
     </section>`;
   }
