@@ -292,8 +292,13 @@ if ('serviceWorker' in navigator) {
       <legend>Look in</legend>
       <div class="chips" id="shop-fits"></div>
     </fieldset>
+    <fieldset class="field" id="usual-field">
+      <legend>Shops you buy from most</legend>
+      <div class="chips" id="usual-shops"></div>
+      <p class="help">Worked out from the names in My clothes. Untick any you want left out.</p>
+    </fieldset>
     <div class="field">
-      <label for="shop-site">Your favourite shops</label>
+      <label for="shop-site">Other favourite shops</label>
       <div class="with-button">
         <input id="shop-site" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="rohan.co.uk">
         <button type="submit" class="secondary">Add shop</button>
@@ -301,12 +306,20 @@ if ('serviceWorker' in navigator) {
       <p class="error" id="shop-error" role="alert" hidden></p>
       <ul class="sites" id="shop-sites"></ul>
     </div>
+    <fieldset class="field" id="sizes-field" aria-describedby="sizes-help">
+      <legend tabindex="-1" id="sizes-legend">Your regular sizes</legend>
+      <p class="from-link" id="sizes-from-link" hidden>Filled in from your receipts. Check them, then save.</p>
+      <div class="size-list" id="size-list"></div>
+      <p class="help" id="sizes-help">Sizes and notes are only added to the text you copy for Claude, never to the shop links.</p>
+    </fieldset>
     <div class="field">
-      <label for="shop-notes">Sizes, budget and brands</label>
-      <textarea id="shop-notes" rows="3" maxlength="300" placeholder="Medium tops, 32 waist, shoes UK 9. Up to £80 a piece." aria-describedby="shop-notes-help"></textarea>
-      <p class="help" id="shop-notes-help">Only added to the text you copy for Claude, never to the shop links.</p>
+      <label for="shop-notes">Budget and anything else</label>
+      <textarea id="shop-notes" rows="3" maxlength="300" placeholder="Slim fit, up to £80 a piece." aria-describedby="sizes-help"></textarea>
     </div>
-    <button type="button" class="secondary" id="shops-close">Done</button>
+    <div class="shops-actions">
+      <button type="button" class="secondary" id="shops-close">Done</button>
+      <button type="button" class="secondary" id="shops-cancel" hidden>Cancel</button>
+    </div>
   </form>
 </dialog>
 

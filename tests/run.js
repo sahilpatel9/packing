@@ -13,6 +13,7 @@ import './choice.test.js';
 import './shopping.test.js';
 import './nextbuy.test.js';
 import './shops.test.js';
+import './sizes.test.js';
 import './update.test.js';
 import './receipts.test.js';
 

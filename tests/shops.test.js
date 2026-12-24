@@ -1,5 +1,5 @@
 import { test, assert, equal } from './harness.js';
-import { searchWords, shopLinks, siteFrom, briefForClaude, DEFAULT_SHOPPING } from '../js/shops.js';
+import { searchWords, shopLinks, siteFrom, briefForClaude, usualShops, leaveOut, DEFAULT_SHOPPING } from '../js/shops.js';
 
 const rain = {
   key: 'gap-rain', label: 'Rain jacket', buy: 1, hints: ['waterproof'], trips: [], by: null, why: 'for wet days in any season',
@@ -46,4 +46,72 @@ test('shops: the text for Claude has what is needed to search and avoid duplicat
     assert(text.includes(part), `missing: ${part}\n${text}`);
   }
   assert(!text.includes('Lamu')); // where you are going is not needed to shop
+});
+
+const owned = (...names) => names.map((name) => ({ name, category: 'top', qty: 1 }));
+const three = (shop) => owned(`${shop} navy shirt`, `${shop} white shirt`, `${shop} grey shirt`);
+
+test('shops: the ones you buy from most come from the names of your clothes', () => {
+  const list = [...three('Uniqlo'), ...owned('Uniqlo black T-shirt'), ...three('M&S'), ...owned('Zara white shirt', 'Plain blue shirt')];
+  equal(usualShops(list), [
+    { name: 'Uniqlo', site: 'uniqlo.com/uk', pieces: 4 },
+    { name: 'Marks & Spencer', site: 'marksandspencer.com', pieces: 3 },
+  ]); // one piece from Zara is not a habit
+  equal(usualShops([]), []);
+});
+
+test('shops: twenty of the same thing count as one choice of shop', () => {
+  equal(usualShops([{ name: 'Calvin Klein black boxer briefs', category: 'underwear', qty: 20 }]), []);
+});
+
+test('shops: a shop is found however its name is written', () => {
+  equal(usualShops(owned('ted baker black jumper', 'Ted Baker navy jacket', 'Green Ted Baker jacket')).map((s) => s.name), ['Ted Baker']);
+  equal(usualShops(owned('Marks and Spencer belt', 'M&S jumper', 'Marks & Spencer chinos')).map((s) => s.pieces), [3]);
+  equal(usualShops(owned('Brown Next Pocket Jacket', 'Next navy shirt', 'next socks')).map((s) => s.name), ['Next']);
+});
+
+test('shops: everyday words are not taken for shops', () => {
+  equal(usualShops(owned('Moss green jumper', 'Moss green shirt', 'Moss green socks')), []);
+  equal(usualShops(owned('Shirt for next summer', 'Coat for next winter', 'Hat for next week')), []);
+  equal(usualShops(owned('Nextdoor shirt', 'Nextdoor coat', 'Nextdoor hat')), []);
+});
+
+test('shops: your usual shops are searched after your favourites and before the rest, each once', () => {
+  const usual = usualShops([...three('Reiss'), ...three('Next')]);
+  const names = shopLinks(rain, { ...DEFAULT_SHOPPING, custom: ['rohan.co.uk'] }, usual).shops.map((s) => s.name);
+  equal(names.slice(0, 3), ['rohan.co.uk', 'Next', 'Reiss']);
+  equal(names.filter((n) => n === 'Next').length, 1);
+  assert(names.includes('Jumia'));
+});
+
+test('shops: a usual shop you leave out, or already added as a favourite, is not repeated', () => {
+  const usual = usualShops([...three('Reiss'), ...three('Next')]);
+  const names = (over) => shopLinks(rain, { ...DEFAULT_SHOPPING, ...over }, usual).shops.map((s) => s.name);
+  assert(!names({ without: ['reiss.com'] }).includes('Reiss'));
+  assert(!names({ without: ['next.co.uk'] }).includes('Next')); // not brought back by the standard list
+  assert(!names({ custom: ['reiss.com'] }).includes('Reiss'));
+  assert(!names({ countries: ['ke'] }).includes('Reiss')); // these are UK shops
+});
+
+test('shops: the text for Claude names your usual shops and sizes', () => {
+  const text = briefForClaude({ items: [rain], plenty: [] }, { ...DEFAULT_SHOPPING, sizes: { tops: 'Medium', shoes: '' } }, usualShops(three('Reiss')));
+  assert(/shops first.*: Reiss, Marks & Spencer/.test(text), text);
+  assert(text.includes('My usual sizes: tops and jumpers Medium.'), text);
+  assert(!briefForClaude({ items: [rain], plenty: [] }, DEFAULT_SHOPPING).includes('My usual sizes'));
+});
+
+test('shops: a favourite typed as a plain address is the same shop as the usual one', () => {
+  const names = shopLinks(rain, { ...DEFAULT_SHOPPING, custom: ['zara.com', 'uniqlo.com'] }, usualShops(three('Zara'))).shops.map((s) => s.name);
+  equal(names.slice(0, 2), ['zara.com', 'uniqlo.com']);
+  assert(!names.includes('Zara') && !names.includes('Uniqlo'), names.join());
+});
+
+test('shops: leaving a shop out counts only while it is one of your usual shops', () => {
+  const names = shopLinks(rain, { ...DEFAULT_SHOPPING, without: ['next.co.uk'] }, []).shops.map((s) => s.name);
+  assert(names.includes('Next')); // back on the standard list, where there is no tick box for it
+});
+
+test('shops: a choice about a shop that is not on screen is remembered', () => {
+  const usual = usualShops([...three('Reiss'), ...three('Next')]);
+  equal(leaveOut(['zara.com/uk', 'reiss.com'], usual, ['next.co.uk']), ['zara.com/uk', 'next.co.uk']);
 });

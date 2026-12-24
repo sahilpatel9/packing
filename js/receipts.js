@@ -11,9 +11,11 @@ const line = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 4
 // The clothes sit after the #, the part of an address that browsers never send to the website.
 // Each one needs a name; category, kind, colour, material, warmth, tags, qty, shop and date are optional.
 export function receiptLink(app, bought) {
-  const data = encodeURIComponent(JSON.stringify(bought)).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
-  return `${app}${MARK}${data}`;
+  return `${app}${MARK}${packed(bought)}`;
 }
+
+// Brackets and quotes are written as codes too, so the link survives being pasted into a message.
+export const packed = (data) => encodeURIComponent(JSON.stringify(data)).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
 
 // Finds the link in whatever was pasted. Anyone could write one, so nothing in it is trusted.
 export function readReceiptLink(text) {

@@ -2,7 +2,8 @@
 
 import { COLOURS } from '../catalog.js';
 import { nextBuys } from '../nextbuy.js';
-import { shopLinks, briefForClaude, siteFrom, COUNTRIES, FITS, DEFAULT_SHOPPING } from '../shops.js';
+import { shopLinks, briefForClaude, siteFrom, usualShops, leaveOut, COUNTRIES, FITS, DEFAULT_SHOPPING } from '../shops.js';
+import { SIZES, LONGEST, cleanSizes, readSizesLink } from '../sizes.js';
 import { todayISO } from '../weather.js';
 import { state, setShopping } from '../state.js';
 import { draftItem } from './inventory.js';
@@ -10,6 +11,8 @@ import { $, $$, esc, plural, fmtDate, toast } from './dom.js';
 
 const shopping = () => ({ ...DEFAULT_SHOPPING, ...state.prefs.shopping });
 const current = () => nextBuys({ inventory: state.inventory, trips: state.trips, today: todayISO(), skip: shopping().skip });
+
+const usual = () => usualShops(state.inventory);
 
 const colourOf = (id) => COLOURS.find((c) => c.id === id);
 const fold = (colour) => `<i class="fold${colour ? '' : ' none'}"${colour ? ` style="background:${colour.hex}"` : ''}></i>`;
@@ -40,7 +43,7 @@ function closest(it) {
 const link = (l) => `<a class="shop-link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a>`;
 
 function entry(it) {
-  const { offers, shops } = shopLinks(it, shopping());
+  const { offers, shops } = shopLinks(it, shopping(), usual());
   return `<li class="buy">
     <div class="buy-main">
       <h3><span class="qty">${it.buy}</span> ${esc(it.label)}</h3>
@@ -61,6 +64,25 @@ function entry(it) {
 
 const group = (id, title, items) => (items.length ? `<section class="buy-group" aria-labelledby="${id}"><h2 id="${id}">${title}</h2><ul>${items.map(entry).join('')}</ul></section>` : '');
 
+// Shown whether or not there is anything to buy, so you can check them before you need them.
+function yours() {
+  const { without, sizes } = shopping();
+  const shops = usual().filter((s) => !without.includes(s.site));
+  const given = cleanSizes(sizes);
+  const known = SIZES.filter((s) => given[s.id]);
+  const missing = SIZES.filter((s) => !given[s.id]).map((s) => s.label.toLowerCase());
+  return `<div class="yours">
+    <section aria-labelledby="yours-shops"><h2 id="yours-shops">Shops you buy from most</h2>
+      ${shops.length ? `<ol>${shops.map((s) => `<li><a href="https://${esc(s.site)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a><span class="count">${plural(s.pieces, 'piece')}</span></li>`).join('')}</ol>`
+    : '<p class="help">Shops appear here once My clothes has three different pieces from one, with the shop in the name.</p>'}
+    </section>
+    <section aria-labelledby="yours-sizes"><h2 id="yours-sizes">Your regular sizes</h2>
+      ${known.length ? `<dl>${known.map((s) => `<div><dt>${esc(s.label)}</dt><dd>${esc(given[s.id])}</dd></div>`).join('')}</dl>` : ''}
+      ${missing.length ? `<p class="help">${known.length ? `Still to add: ${esc(joined(missing, 'and'))}.` : 'None yet.'} <button type="button" class="link" data-sizes>Add sizes</button></p>` : ''}
+    </section>
+  </div>`;
+}
+
 export function renderBuy() {
   if ($('#view-buy').hidden) return; // worked out afresh each time the screen is opened
   const root = $('#buy-list');
@@ -76,6 +98,7 @@ export function renderBuy() {
     ${items.length ? '' : '<div class="empty"><h2>Nothing to buy</h2><p>Your clothes cover your upcoming trips and the basics the app can check.</p></div>'}
     ${group('buy-trips', 'For your trips', items.filter((it) => it.trips.length))}
     ${group('buy-gaps', 'Gaps in your wardrobe', items.filter((it) => !it.trips.length))}
+    ${yours()}
     <div class="buy-notes">
       ${plenty.length ? `<p><strong>No need for more:</strong> ${plenty.map((p) => `${esc(p.label.toLowerCase().replace('t-shirt', 'T-shirt'))} (you have ${p.count})`).join(', ')}.</p>` : ''}
       ${unrecorded.length ? `<p><strong>Not checked,</strong> because My clothes has none recorded: ${esc(unrecorded.join(', '))}.</p>` : ''}
@@ -101,28 +124,82 @@ function addSite() {
   renderSites();
 }
 
-function openShops() {
+const sizeInputs = () => $$('#size-list input');
+const typedSizes = () => cleanSizes(Object.fromEntries(sizeInputs().map((b) => [b.name, b.value])));
+
+// Sizes from a link are only filled in: nothing is kept until they are saved.
+let unsaved = false;
+
+function openShops(fromLink) {
   const s = shopping();
+  unsaved = Boolean(fromLink);
+  const sizes = { ...s.sizes, ...fromLink };
+  for (const b of sizeInputs()) b.value = sizes[b.name] || '';
+  $('#sizes-from-link').hidden = !unsaved;
+  $('#shops-cancel').hidden = !unsaved;
+  $('#shops-close').textContent = unsaved ? 'Save sizes' : 'Done';
+  $('#shops-close').className = unsaved ? 'primary' : 'secondary';
+  const shops = usual();
+  $('#usual-field').hidden = !shops.length;
+  $('#usual-shops').innerHTML = shops.map((x) => chip('checkbox', 'shop-usual', { id: x.site, label: x.name })).join('');
+  for (const b of $$('input[name="shop-usual"]')) b.checked = !s.without.includes(b.value);
   for (const b of $$('input[name="shop-country"]')) b.checked = s.countries.includes(b.value);
   for (const b of $$('input[name="shop-fit"]')) b.checked = b.value === s.fit;
   $('#shop-notes').value = s.notes;
   $('#shop-site').value = '';
   $('#shop-error').hidden = true;
   renderSites();
-  $('#shops-dialog').showModal();
+  const dialog = $('#shops-dialog');
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
   $('#shops-title').focus();
 }
 
+function openSizes(fromLink) {
+  openShops(fromLink);
+  $('#sizes-field').scrollIntoView({ block: 'start' });
+  $('#size-list input').focus({ preventScroll: true });
+}
+
+// Opens the sizes in a link for checking. Returns why it could not, or ''.
+export function openSizesLink(link) {
+  try {
+    openSizes(readSizesLink(link));
+    return '';
+  } catch (err) {
+    return err.message;
+  }
+}
+
+const chip = (type, name, x) => `<label class="chip"><input type="${type}" name="${name}" value="${esc(x.id)}"><span>${esc(x.label)}</span></label>`;
+
 export function initBuy() {
-  const chip = (type, name, x) => `<label class="chip"><input type="${type}" name="${name}" value="${x.id}"><span>${esc(x.label)}</span></label>`;
   $('#shop-countries').innerHTML = COUNTRIES.map((c) => chip('checkbox', 'shop-country', c)).join('');
   $('#shop-fits').innerHTML = FITS.map((f) => chip('radio', 'shop-fit', f)).join('');
 
-  $('#open-shops').addEventListener('click', openShops);
-  $('#shops-close').addEventListener('click', () => $('#shops-dialog').close());
-  // Every change is kept at once; Done only closes.
+  $('#size-list').innerHTML = SIZES.map((s) => `<label for="size-${s.id}">${esc(s.label)}</label><input id="size-${s.id}" name="${s.id}" type="text" maxlength="${LONGEST}" autocomplete="off" placeholder="${esc(s.example)}">`).join('');
+
+  const finish = () => {
+    if (unsaved) {
+      setShopping({ sizes: typedSizes() });
+      toast('Sizes saved.');
+    }
+    $('#shops-dialog').close();
+  };
+  $('#open-shops').addEventListener('click', () => openShops());
+  $('#shops-close').addEventListener('click', finish);
+  $('#shops-cancel').addEventListener('click', () => $('#shops-dialog').close());
+  $('#size-list').addEventListener('input', () => { if (!unsaved) setShopping({ sizes: typedSizes() }); });
+  // Enter would otherwise press Add shop.
+  $('#size-list').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    finish();
+  });
+  // Every other change is kept at once; Done only closes.
   $('#shops-form').addEventListener('change', (e) => {
     if (e.target.name === 'shop-country') setShopping({ countries: $$('input[name="shop-country"]:checked').map((b) => b.value) });
+    if (e.target.name === 'shop-usual') setShopping({ without: leaveOut(shopping().without, usual(), $$('input[name="shop-usual"]:not(:checked)').map((b) => b.value)) });
     if (e.target.name === 'shop-fit') setShopping({ fit: e.target.value });
   });
   $('#shop-notes').addEventListener('input', (e) => setShopping({ notes: e.target.value.trim() }));
@@ -137,7 +214,7 @@ export function initBuy() {
 
   $('#copy-brief').addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(briefForClaude(current(), shopping()));
+      await navigator.clipboard.writeText(briefForClaude(current(), shopping(), usual()));
       toast('Copied. Paste it into Claude to search for offers.');
     } catch {
       toast('Copying is blocked in this browser.');
@@ -155,6 +232,8 @@ export function initBuy() {
       setShopping({ skip: [...before, skip] });
       toast('Hidden from this list.', () => setShopping({ skip: before }));
       $('#buy-title').focus({ preventScroll: true });
+    } else if (e.target.closest('[data-sizes]')) {
+      openSizes();
     } else if (e.target.closest('[data-unskip]')) {
       setShopping({ skip: [] });
       $('#buy-title').focus({ preventScroll: true });
