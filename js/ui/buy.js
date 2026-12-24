@@ -3,10 +3,11 @@
 import { COLOURS } from '../catalog.js';
 import { readClothes } from '../importer.js';
 import { nextBuys } from '../nextbuy.js';
-import { shopLinks, savingsLink, briefForClaude, siteFrom, usualShops, leaveOut, COUNTRIES, FITS, DEFAULT_SHOPPING } from '../shops.js';
+import { shopLinks, searchLinks, savingsLink, briefForClaude, siteFrom, usualShops, leaveOut, COUNTRIES, FITS, DEFAULT_SHOPPING } from '../shops.js';
 import { SIZES, LONGEST, cleanSizes, readSizesLink } from '../sizes.js';
 import { PRICED, cleanPrices, readPricesLink } from '../prices.js';
 import { readIdeasLink, keepIdeas, ideasToShow, outOfRange, ideasNow, refreshIdeas, passedAfterShowing, besideYours, shopOf } from '../ideas.js';
+import { readSearch, findPicks } from '../find.js';
 import { todayISO } from '../weather.js';
 import { state, setShopping } from '../state.js';
 import { draftItem } from './inventory.js';
@@ -118,6 +119,27 @@ function different() {
   </section>`;
 }
 
+// What you searched for yourself: { text, kind, colour, … }, or null. Forgotten when the app closes.
+let wanted = null;
+
+function found() {
+  if (!wanted) return '';
+  const ideas = shopping().ideas;
+  const picks = findPicks(ideasToShow(shopping(), state.inventory), wanted);
+  const outside = outOfRange({ ...shopping(), ideas: findPicks(ideas, wanted) }, state.inventory);
+  const { offers, shops, range } = searchLinks(wanted, shopping(), usual());
+  const ranges = outside ? `<p class="help">${plural(outside, 'pick')} that ${outside === 1 ? 'fits is' : 'fit are'} outside your price ranges. <button type="button" class="link" data-prices>Change price ranges</button></p>` : '';
+  return `<section class="buy-group ideas buy-found" aria-labelledby="found-title">
+    <div class="ideas-head"><h2 id="found-title" tabindex="-1">${esc(sentence(wanted.text))}</h2><button type="button" class="secondary" data-clear>Clear</button></div>
+    ${beside(wanted)}
+    <h3>Search the shops</h3>
+    <div class="found-links">${[...offers, ...shops].map(link).join('')}</div>
+    ${range ? `<p class="help">UK offers looks for ${esc(range)}, your price range for this.</p>` : ''}
+    <h3>From Something different</h3>
+    ${picks.length ? `<ul>${picks.map(idea).join('')}</ul>` : '<p class="help">None of the pieces Claude has found fit this.</p>'}${ranges}
+  </section>`;
+}
+
 // Shown whether or not there is anything to buy, so you can check them before you need them.
 function yours() {
   const { without, sizes } = shopping();
@@ -139,6 +161,7 @@ function yours() {
 
 export function renderBuy() {
   if ($('#view-buy').hidden) return; // worked out afresh each time the screen is opened
+  $('#buy-found').innerHTML = found();
   const root = $('#buy-list');
   const { items, plenty, unrecorded, skipped } = current();
   const passed = shopping().ideas.filter((it) => shopping().passed.includes(it.url)).length;
@@ -333,6 +356,19 @@ export function initBuy() {
     $('#shop-site').focus();
   });
 
+  $('#buy-search').addEventListener('submit', (e) => {
+    e.preventDefault();
+    wanted = readSearch($('#buy-words').value);
+    renderBuy();
+    if (wanted) $('#found-title').focus();
+  });
+  // The cross in the box, or deleting the words, puts the results away.
+  $('#buy-words').addEventListener('input', (e) => {
+    if (e.target.value.trim() || !wanted) return;
+    wanted = null;
+    renderBuy();
+  });
+
   $('#copy-brief').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(briefForClaude(current(), shopping(), usual()));
@@ -343,8 +379,8 @@ export function initBuy() {
   });
 
   // A shop may take a photo down. Errors on pictures do not bubble, so this listens on the way in.
-  $('#buy-list').addEventListener('error', (e) => { e.target.closest('.idea-photo')?.remove(); }, true);
-  $('#buy-list').addEventListener('click', (e) => {
+  $('#view-buy').addEventListener('error', (e) => { e.target.closest('.idea-photo')?.remove(); }, true);
+  $('#view-buy').addEventListener('click', (e) => {
     const got = e.target.closest('[data-got]')?.dataset.got;
     const skip = e.target.closest('[data-skip]')?.dataset.skip;
     const bought = e.target.closest('[data-bought]')?.dataset.bought;
@@ -368,12 +404,18 @@ export function initBuy() {
       (atEnd ? $('#buy-ideas') : $('[data-refresh]')).focus({ preventScroll: true });
     } else if (pass) {
       const before = shopping().passed;
+      const inResults = e.target.closest('#buy-found');
       setShopping({ passed: [...before, pass] });
       toast('Hidden. It will not be suggested again.', () => setShopping({ passed: before }));
-      ($('#buy-ideas') || $('#buy-title')).focus({ preventScroll: true });
+      ((inResults && $('#found-title')) || $('#buy-ideas') || $('#buy-title')).focus({ preventScroll: true });
     } else if (e.target.closest('[data-unpass]')) {
       setShopping({ passed: passedAfterShowing(shopping()) });
       $('#buy-title').focus({ preventScroll: true });
+    } else if (e.target.closest('[data-clear]')) {
+      wanted = null;
+      $('#buy-words').value = '';
+      renderBuy();
+      $('#buy-words').focus();
     } else if (e.target.closest('[data-prices]')) {
       openPrices();
     } else if (e.target.closest('[data-sizes]')) {

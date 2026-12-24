@@ -161,16 +161,27 @@ export function searchWords({ draft }, fit = '') {
 const google = (words, extra = '') => `https://www.google.com/search?q=${encodeURIComponent(words)}${extra && `&${extra}`}`;
 
 // { offers, shops }: a search of the whole web for each country, then one for each shop, yours first.
-export function shopLinks(item, shopping, usual = []) {
-  const words = searchWords(item, shopping.fit);
+// `range` is only for the UK, as it is in pounds.
+function linksFor(words, shopping, usual, range = '') {
   const countries = COUNTRIES.filter((c) => shopping.countries.includes(c.id));
   return {
-    offers: countries.map((c) => ({ name: `${c.label} offers`, url: google(`${words} sale discount ${c.label}`, c.google) })),
+    offers: countries.map((c) => ({ name: `${c.label} offers`, url: google(`${words}${range && c.id === 'uk' ? ` ${range}` : ''} sale discount ${c.label}`, c.google) })),
     shops: shopsToTry(shopping, usual).map((s) => ({
       name: s.name,
       url: s.search ? s.search + encodeURIComponent(words) : google(`${words} sale site:${s.site}`),
     })),
   };
+}
+
+export const shopLinks = (item, shopping, usual = []) => linksFor(searchWords(item, shopping.fit), shopping, usual);
+
+// The same for something typed (see readSearch in find.js), with the price range it uses for the UK.
+// A fit or a price in the words themselves comes first.
+export function searchLinks({ text, kind, least, most }, shopping, usual = []) {
+  const range = !least && !most && cleanPrices(shopping.prices)[kind];
+  const said = range ? priceWords(range) : '';
+  const words = /\b(wo)?m[ea]n('?s)?\b/i.test(text) ? text : [fitLabel(shopping.fit), text].filter(Boolean).join(' ');
+  return { ...linksFor(words, shopping, usual, said), range: said };
 }
 
 // A search for money back at one shop. Cashback sites have no address for a shop that can be relied on.

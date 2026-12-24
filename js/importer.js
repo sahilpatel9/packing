@@ -147,6 +147,15 @@ function within(vocab, text) {
   return best;
 }
 
+// The kind and colour that typed words describe, and the words that say so. "Coats" is read as "coat".
+// With no kind, the wider type is read instead, such as "tops" or "knitwear".
+export function describedIn(text) {
+  const kind = within(VOCAB.kind, text) || within(VOCAB.kind, norm(text).replace(/s\b/g, ''));
+  const type = kind ? null : within(VOCAB.category, text) || within(VOCAB.hint, text);
+  const colour = within(VOCAB.colour, text);
+  return { kind: kind?.id || '', category: kind ? KIND_CATEGORY[kind.id] : type?.id || '', kindWord: (kind || type)?.word || '', colour: colour?.id || '', colourWord: colour?.word || '' };
+}
+
 // Which half of a sports outfit a name describes: 'activetop', 'activebottom', or '' when it says
 // both or neither ("Padel top and shorts", "Dri-FIT").
 const wordsFor = (category, active) => [...KINDS[category].flatMap((k) => VOCAB.kind[k.id]), ...VOCAB.kind[active]];

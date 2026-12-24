@@ -166,6 +166,14 @@ if ('serviceWorker' in navigator) {
         <button type="button" class="quiet" id="open-shops">Shops and sizes</button>
       </div>
     </div>
+    <form class="buy-search" id="buy-search" role="search" novalidate>
+      <label for="buy-words">Search for something yourself</label>
+      <div class="with-button">
+        <input id="buy-words" type="search" maxlength="80" autocomplete="off" enterkeyhint="search" placeholder="Green linen shirt">
+        <button type="submit" class="secondary">Search</button>
+      </div>
+    </form>
+    <div id="buy-found"></div>
     <p class="help buy-intro">Links open a search for that piece. To compare live prices and discount codes, copy the list and paste it into Claude.</p>
     <div id="buy-list"></div>
   </section>

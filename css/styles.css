@@ -286,6 +286,14 @@ p.empty { padding-top: 12px; }
 
 /* ---- What to buy: each suggestion beside the closest things you own, so a duplicate shows. */
 .buy-intro { margin-top: 12px; max-width: 70ch; font-size: 15px; }
+.buy-search { display: grid; gap: 8px; max-width: 620px; margin-top: 20px; }
+.buy-search input[type='search'] { min-height: 50px; padding-inline: 16px; border-color: var(--rule); background: var(--surface); }
+.buy-search .secondary { min-height: 50px; padding-inline: 24px; background: color-mix(in srgb, var(--tint) 78%, var(--accent)); }
+.buy-search .secondary:hover { background: color-mix(in srgb, var(--tint) 62%, var(--accent)); }
+.found-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.buy-found { padding-bottom: 34px; border-bottom: 1px solid var(--rule-strong); }
+.buy-found h2 { overflow-wrap: anywhere; }
+.buy-found > .beside { font-size: 14.5px; color: var(--muted); }
 .buy-group { margin-top: 34px; }
 .buy-group h2 { font-size: 24px; font-weight: 550; letter-spacing: -0.03em; }
 .buy-group > ul { margin-top: 12px; border-radius: 20px; background: var(--surface); box-shadow: 0 1px 2px rgb(15 40 80 / 0.04), 0 14px 30px -22px rgb(15 60 130 / 0.3); }
