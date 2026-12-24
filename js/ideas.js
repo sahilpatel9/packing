@@ -2,6 +2,7 @@
 // passed on in a link. Pure functions, no browser APIs.
 
 import { CATEGORIES, COLOURS, MATERIALS, findKind } from './catalog.js';
+import { inPrice } from './prices.js';
 import { packed } from './receipts.js';
 
 const MARK = '#ideas=';
@@ -73,10 +74,13 @@ export function readIdeasLink(text) {
 const lastSeen = (it) => it.seen || 0;
 
 // The picks to remember: newest first, each piece once with its latest price. Give it only the kept
-// ones still showing, so that hidden ones do not use up the room.
-export function keepIdeas(fresh, kept = []) {
+// ones you have not refused or bought, so that those do not use up the room. Ones your price ranges hide
+// stay, in case you change the ranges, but are the first to go when there are too many.
+export function keepIdeas(fresh, kept = [], prices = {}) {
   const all = [...fresh, ...kept].sort((a, b) => b.checked.localeCompare(a.checked));
-  return all.filter((it, i) => all.findIndex((x) => x.url === it.url) === i).slice(0, MOST).map((it) => {
+  const once = all.filter((it, i) => all.findIndex((x) => x.url === it.url) === i);
+  const room = new Set([...once.filter((it) => inPrice(it, prices)), ...once.filter((it) => !inPrice(it, prices))].slice(0, MOST));
+  return once.filter((it) => room.has(it)).map((it) => {
     const seen = lastSeen(kept.find((x) => x.url === it.url) || it);
     return seen ? { ...it, seen } : it;
   });
@@ -84,11 +88,14 @@ export function keepIdeas(fresh, kept = []) {
 
 const spelled = (it) => it.name.trim().toLowerCase();
 
-// `passed` lists the addresses of picks you said are not for you.
-export function ideasToShow({ ideas = [], passed = [] }, inventory) {
+// `passed` lists the addresses of picks you said are not for you, and `prices` your price ranges.
+export function ideasToShow({ ideas = [], passed = [], prices }, inventory) {
   const owned = new Set(inventory.map(spelled));
-  return ideas.filter((it) => !passed.includes(it.url) && !owned.has(spelled(it)));
+  return ideas.filter((it) => !passed.includes(it.url) && !owned.has(spelled(it)) && inPrice(it, prices));
 }
+
+// How many picks only your price ranges hide.
+export const outOfRange = (shopping, inventory) => ideasToShow({ ...shopping, prices: {} }, inventory).filter((it) => !inPrice(it, shopping.prices)).length;
 
 // The six to show, unseen ones first and then those seen longest ago, and how many more there are
 // that you have not seen yet.

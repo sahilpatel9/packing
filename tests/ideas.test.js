@@ -150,3 +150,13 @@ test('ideas: a pick sent again is still known to be seen, so the new one shows',
   const ideas = keepIdeas([...batch(8), pick('new', '2027-01-01')], seen);
   equal([names(ideasNow(ideas).now).includes('new'), ideasNow(ideas).left], [true, 0]);
 });
+
+test('ideas: new picks do not remove the ones your price ranges hide, which only go first when there are too many', () => {
+  const pick = (name, now, checked) => ({ name, now, checked, kind: 'shirt', category: 'top', url: `https://shop.example/${name}` });
+  const prices = { shirt: [30, 90] };
+  const kept = [pick('dear', 120, '2026-12-24'), pick('older', 60, '2026-11-01')];
+  equal(keepIdeas([pick('new', 50, '2026-12-24')], kept, prices).map((it) => it.name), ['new', 'dear', 'older']);
+  const many = Array.from({ length: 59 }, (_, i) => pick(`n${i}`, 50, '2026-12-24'));
+  const full = keepIdeas(many, kept, prices).map((it) => it.name);
+  equal([full.length, full.includes('dear'), full.includes('older')], [60, false, true]);
+});

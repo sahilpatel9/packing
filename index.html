@@ -312,9 +312,14 @@ if ('serviceWorker' in navigator) {
       <div class="size-list" id="size-list"></div>
       <p class="help" id="sizes-help">Sizes and notes are only added to the text you copy for Claude, never to the shop links.</p>
     </fieldset>
+    <fieldset class="field" id="prices-field" aria-describedby="prices-help">
+      <legend>Your price ranges</legend>
+      <p class="help" id="prices-help">What you would pay, after any discount. Something different leaves out anything outside these. Leave a box empty for no limit.</p>
+      <div class="price-list" id="price-list"></div>
+    </fieldset>
     <div class="field">
-      <label for="shop-notes">Budget and anything else</label>
-      <textarea id="shop-notes" rows="3" maxlength="300" placeholder="Slim fit, up to £80 a piece." aria-describedby="sizes-help"></textarea>
+      <label for="shop-notes">Anything else</label>
+      <textarea id="shop-notes" rows="3" maxlength="300" placeholder="Slim fit, natural fabrics." aria-describedby="sizes-help"></textarea>
     </div>
     <div class="shops-actions">
       <button type="button" class="secondary" id="shops-close">Done</button>

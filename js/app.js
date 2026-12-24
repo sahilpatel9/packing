@@ -7,9 +7,10 @@ import { $, $$, toast } from './ui/dom.js';
 import { initTripForm, renderForm, renderTrips } from './ui/trip.js';
 import { initResults, renderResults } from './ui/results.js';
 import { initInventory, renderInventory } from './ui/inventory.js';
-import { initBuy, renderBuy, openSizesLink, openIdeasLink } from './ui/buy.js';
+import { initBuy, renderBuy, openSizesLink, openIdeasLink, openPricesLink } from './ui/buy.js';
 import { isSizesLink } from './sizes.js';
 import { isIdeasLink } from './ideas.js';
+import { isPricesLink } from './prices.js';
 import { initReceipts, isReceiptLink, openReceipts } from './ui/receipts.js';
 
 const VIEWS = ['plan', 'clothes', 'buy', 'trips'];
@@ -18,7 +19,8 @@ function showView() {
   const link = isReceiptLink(location.hash) ? location.href : '';
   const sizes = isSizesLink(location.hash) ? location.href : '';
   const ideas = isIdeasLink(location.hash) ? location.href : '';
-  if (sizes || ideas) history.replaceState(null, '', '#buy');
+  const prices = isPricesLink(location.hash) ? location.href : '';
+  if (sizes || ideas || prices) history.replaceState(null, '', '#buy');
   const name = link ? 'clothes' : VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'plan';
   for (const v of VIEWS) $(`#view-${v}`).hidden = v !== name;
   for (const a of $$('[data-nav]')) {
@@ -26,7 +28,7 @@ function showView() {
     else a.removeAttribute('aria-current');
   }
   renderBuy();
-  const problem = (link && openReceipts(link)) || (sizes && openSizesLink(sizes)) || (ideas && openIdeasLink(ideas));
+  const problem = (link && openReceipts(link)) || (sizes && openSizesLink(sizes)) || (ideas && openIdeasLink(ideas)) || (prices && openPricesLink(prices));
   if (!problem) return;
   if (link) history.replaceState(null, '', '#clothes');
   toast(problem);

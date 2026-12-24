@@ -115,3 +115,9 @@ test('shops: a choice about a shop that is not on screen is remembered', () => {
   const usual = usualShops([...three('Reiss'), ...three('Next')]);
   equal(leaveOut(['zara.com/uk', 'reiss.com'], usual, ['next.co.uk']), ['zara.com/uk', 'next.co.uk']);
 });
+
+test('shops: the text for Claude gives your price ranges', () => {
+  const text = briefForClaude({ items: [rain], plenty: [] }, { ...DEFAULT_SHOPPING, prices: { tshirt: [15, 30], coat: [100, 0] } });
+  assert(text.includes('What I would pay for each: T-shirt £15 to £30; coat £100 or more.'), text);
+  assert(!briefForClaude({ items: [rain], plenty: [] }, DEFAULT_SHOPPING).includes('What I would pay'));
+});

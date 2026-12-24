@@ -3,6 +3,7 @@
 // words. The app never contacts a shop itself, except to show the photos of picks from ideas.js.
 
 import { COLOURS } from './catalog.js';
+import { PRICED, cleanPrices, priceWords } from './prices.js';
 import { SIZES, cleanSizes } from './sizes.js';
 
 export const COUNTRIES = [
@@ -109,7 +110,7 @@ export const FITS = [
 ];
 
 // `without` lists the sites of usual shops you have left out. `ideas` and `passed` are explained in ideas.js.
-export const DEFAULT_SHOPPING = { countries: ['uk', 'ke'], custom: [], without: [], fit: '', sizes: {}, notes: '', skip: [], ideas: [], passed: [] };
+export const DEFAULT_SHOPPING = { countries: ['uk', 'ke'], custom: [], without: [], fit: '', sizes: {}, prices: {}, notes: '', skip: [], ideas: [], passed: [] };
 
 // A typed favourite has no path, so "zara.com" and "zara.com/uk" are the same shop.
 const host = ({ site }) => site.split('/')[0];
@@ -190,6 +191,8 @@ export function briefForClaude({ items, plenty }, shopping, usual = []) {
   const shops = shopsToTry(shopping, usual).map((s) => s.name);
   const given = cleanSizes(shopping.sizes);
   const sizes = SIZES.filter((s) => given[s.id]).map((s) => `${s.label.toLowerCase()} ${given[s.id]}`);
+  const ranges = cleanPrices(shopping.prices);
+  const prices = PRICED.filter((k) => ranges[k.id]).map((k) => `${k.label.toLowerCase().replace('t-shirt', 'T-shirt')} ${priceWords(ranges[k.id])}`);
   const lines = items.map((it, i) => {
     const more = [
       it.hints?.length && `Look for: ${it.hints.join(', ')}.`,
@@ -206,6 +209,7 @@ export function briefForClaude({ items, plenty }, shopping, usual = []) {
     shops.length && `Try these shops first, then anywhere else reputable: ${shops.join(', ')}.`,
     plenty?.length && `I have plenty of these, so do not suggest them: ${plenty.map((p) => `${p.label} (${p.count})`).join(', ')}.`,
     sizes.length && `My usual sizes: ${sizes.join('; ')}.`,
+    prices.length && `What I would pay for each: ${prices.join('; ')}.`,
     shopping.notes && `Sizes, budget and preferences: ${shopping.notes}`,
     '',
     'For each item, give me up to three options with the price now, the price before, any discount code and when it ends, and a link to the product page. Open each page to check the price and stock, and say so plainly when you could not confirm something. Do not suggest anything too close to what I already own. Finish with what to buy first.',

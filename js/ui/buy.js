@@ -5,7 +5,8 @@ import { readClothes } from '../importer.js';
 import { nextBuys } from '../nextbuy.js';
 import { shopLinks, savingsLink, briefForClaude, siteFrom, usualShops, leaveOut, COUNTRIES, FITS, DEFAULT_SHOPPING } from '../shops.js';
 import { SIZES, LONGEST, cleanSizes, readSizesLink } from '../sizes.js';
-import { readIdeasLink, keepIdeas, ideasToShow, ideasNow, refreshIdeas, passedAfterShowing, besideYours, shopOf } from '../ideas.js';
+import { PRICED, cleanPrices, readPricesLink } from '../prices.js';
+import { readIdeasLink, keepIdeas, ideasToShow, outOfRange, ideasNow, refreshIdeas, passedAfterShowing, besideYours, shopOf } from '../ideas.js';
 import { todayISO } from '../weather.js';
 import { state, setShopping } from '../state.js';
 import { draftItem } from './inventory.js';
@@ -99,7 +100,9 @@ function idea(it) {
 // Six picks at a time, in one group for each day the prices were checked, newest first.
 function different() {
   const all = ideasToShow(shopping(), state.inventory);
-  if (!all.length) return '';
+  const outside = outOfRange(shopping(), state.inventory);
+  const ranges = outside ? `<p class="help">${plural(outside, 'pick')} ${outside === 1 ? 'is' : 'are'} outside your price ranges. <button type="button" class="link" data-prices>Change price ranges</button></p>` : '';
+  if (!all.length) return outside ? `<section class="buy-group ideas" aria-labelledby="buy-ideas"><h2 id="buy-ideas" tabindex="-1">Something different</h2>${ranges}</section>` : '';
   const { now, left } = ideasNow(all);
   const ideas = all.filter((it) => now.includes(it)); // back in date order
   const more = all.length > ideas.length;
@@ -111,7 +114,7 @@ function different() {
     <p class="help">Pieces on sale that are unlike what you own. Stock and prices change, so check the shop's page. <span id="ideas-rest">${rest}</span></p>
     ${days.map((day, i) => `<h3>${i ? 'Earlier picks, prices' : 'Prices'} from ${fmtDate(day, { day: 'numeric', month: 'long' })}</h3>
     <ul>${ideas.filter((it) => it.checked === day).map(idea).join('')}</ul>`).join('')}
-    ${refresh('at-end')}
+    ${refresh('at-end')}${ranges}
   </section>`;
 }
 
@@ -178,6 +181,22 @@ function addSite() {
   renderSites();
 }
 
+// Two boxes for each kind of clothing, for the lowest and the highest price.
+const priceInputs = () => $$('#price-list input');
+function fillPrices() {
+  const prices = cleanPrices(shopping().prices);
+  for (const b of priceInputs()) b.value = prices[b.dataset.kind]?.[Number(b.dataset.end)] || '';
+}
+// Kept as typed, so that raising the lowest price first does not swap the boxes under your hands.
+// Everything that reads the ranges cleans them.
+function savePrices(e) {
+  const { kind } = e.target.dataset;
+  e.target.value = cleanPrices({ [kind]: [e.target.value] })[kind]?.[0] || '';
+  const typed = {};
+  for (const b of priceInputs()) (typed[b.dataset.kind] ||= [])[Number(b.dataset.end)] = b.value;
+  setShopping({ prices: typed });
+}
+
 const sizeInputs = () => $$('#size-list input');
 const typedSizes = () => cleanSizes(Object.fromEntries(sizeInputs().map((b) => [b.name, b.value])));
 
@@ -199,6 +218,7 @@ function openShops(fromLink) {
   for (const b of $$('input[name="shop-usual"]')) b.checked = !s.without.includes(b.value);
   for (const b of $$('input[name="shop-country"]')) b.checked = s.countries.includes(b.value);
   for (const b of $$('input[name="shop-fit"]')) b.checked = b.value === s.fit;
+  fillPrices();
   $('#shop-notes').value = s.notes;
   $('#shop-site').value = '';
   $('#shop-error').hidden = true;
@@ -213,6 +233,25 @@ function openSizes(fromLink) {
   openShops(fromLink);
   $('#sizes-field').scrollIntoView({ block: 'start' });
   $('#size-list input').focus({ preventScroll: true });
+}
+
+function openPrices() {
+  openShops();
+  $('#prices-field').scrollIntoView({ block: 'start' });
+  $('#price-list input').focus({ preventScroll: true });
+}
+
+// Keeps the price ranges in a link, with Undo. Returns why it could not, or ''.
+export function openPricesLink(link) {
+  try {
+    const { prices: before } = shopping();
+    setShopping({ prices: { ...before, ...readPricesLink(link) } });
+    $('#buy-ideas')?.scrollIntoView({ block: 'start' });
+    toast('Price ranges saved.', () => setShopping({ prices: before }));
+    return '';
+  } catch (err) {
+    return err.message;
+  }
 }
 
 // Opens the sizes in a link for checking. Returns why it could not, or ''.
@@ -233,13 +272,14 @@ export function openIdeasLink(link) {
   } catch (err) {
     return err.message;
   }
-  const { ideas: before } = shopping();
+  const { ideas: before, prices } = shopping();
   const added = ideasToShow({ ...shopping(), ideas: fresh }, state.inventory).filter((it) => !before.some((x) => x.url === it.url));
-  setShopping({ ideas: keepIdeas(fresh, ideasToShow(shopping(), state.inventory)) });
+  setShopping({ ideas: keepIdeas(fresh, ideasToShow({ ...shopping(), prices: {} }, state.inventory), prices) });
   const title = $('#buy-ideas');
   title?.scrollIntoView({ block: 'start' });
   title?.focus({ preventScroll: true });
   if (added.length) toast(`${plural(added.length, 'new pick')}.`, () => setShopping({ ideas: before }));
+  else if (outOfRange({ ...shopping(), ideas: fresh }, state.inventory)) toast('The new picks are outside your price ranges.');
   else toast('You have already seen these picks.');
   return '';
 }
@@ -251,6 +291,14 @@ export function initBuy() {
   $('#shop-fits').innerHTML = FITS.map((f) => chip('radio', 'shop-fit', f)).join('');
 
   $('#size-list').innerHTML = SIZES.map((s) => `<label for="size-${s.id}">${esc(s.label)}</label><input id="size-${s.id}" name="${s.id}" type="text" maxlength="${LONGEST}" autocomplete="off" placeholder="${esc(s.example)}">`).join('');
+
+  $('#price-list').innerHTML = PRICED.map((k) => `<div class="price-row"><span>${esc(k.label)}</span>${['lowest', 'highest'].map((end, i) => `<input type="text" inputmode="numeric" maxlength="6" autocomplete="off" data-kind="${k.id}" data-end="${i}" placeholder="£" aria-label="${esc(k.label)}, ${end} price in pounds">`).join('<i>to</i>')}</div>`).join('');
+  $('#price-list').addEventListener('change', savePrices);
+  $('#price-list').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault(); // Enter would otherwise press Add shop
+    savePrices(e);
+  });
 
   const finish = () => {
     if (unsaved) {
@@ -326,6 +374,8 @@ export function initBuy() {
     } else if (e.target.closest('[data-unpass]')) {
       setShopping({ passed: passedAfterShowing(shopping()) });
       $('#buy-title').focus({ preventScroll: true });
+    } else if (e.target.closest('[data-prices]')) {
+      openPrices();
     } else if (e.target.closest('[data-sizes]')) {
       openSizes();
     } else if (e.target.closest('[data-unskip]')) {

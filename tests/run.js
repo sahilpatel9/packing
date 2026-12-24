@@ -14,6 +14,7 @@ import './shopping.test.js';
 import './nextbuy.test.js';
 import './shops.test.js';
 import './sizes.test.js';
+import './prices.test.js';
 import './ideas.test.js';
 import './update.test.js';
 import './receipts.test.js';

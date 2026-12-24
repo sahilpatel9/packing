@@ -352,6 +352,11 @@ p.empty { padding-top: 12px; }
 .yours button.link { min-height: 44px; }
 .size-list { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); align-items: center; gap: 8px 14px; }
 .size-list label { font-size: 15px; font-weight: 450; }
+.price-list { display: grid; gap: 8px; }
+#prices-field { scroll-margin-top: 20px; }
+.price-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto 84px; align-items: center; gap: 8px; font-size: 15px; }
+.price-row input { min-width: 0; font-variant-numeric: tabular-nums; }
+.price-row i { color: var(--muted); font-style: normal; }
 .from-link { padding: 12px 16px; border-radius: 14px; background: var(--tint); font-size: 14.5px; }
 .shops-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
 .with-button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
