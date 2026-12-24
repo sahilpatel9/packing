@@ -315,6 +315,10 @@ p.empty { padding-top: 12px; }
 .buy-notes { display: grid; gap: 6px; max-width: 76ch; margin-top: 30px; color: var(--muted); font-size: 14.5px; }
 .buy-notes strong { color: var(--ink); font-weight: 600; }
 /* Something different: the shops' photos carry it, with plain text below and no boxes. */
+.ideas-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ideas button.secondary { width: auto; min-height: 44px; padding: 8px 22px; border-radius: 999px; font-size: 15px; }
+.ideas button.at-end { display: none; }
+.ideas h2 { scroll-margin-top: 14px; }
 .ideas .help { margin-top: 8px; max-width: 70ch; }
 .ideas h3 { margin-top: 22px; color: var(--muted); font-size: 15px; font-weight: 550; letter-spacing: 0; }
 .buy-group.ideas > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 36px 28px; border-radius: 0; background: none; box-shadow: none; }
@@ -359,6 +363,7 @@ p.empty { padding-top: 12px; }
   .buy-links details { flex-basis: 100%; }
   .buy-links summary { padding-inline: 0; }
   .yours { grid-template-columns: minmax(0, 1fr); }
+  .ideas button.at-end { display: block; width: 100%; margin-top: 28px; }
 }
 
 /* Forms that open over the page, so the list behind keeps its place. */

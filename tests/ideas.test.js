@@ -1,5 +1,5 @@
 import { test, assert, equal } from './harness.js';
-import { ideasLink, readIdeasLink, keepIdeas, ideasToShow, besideYours, passedAfterShowing } from '../js/ideas.js';
+import { ideasLink, readIdeasLink, keepIdeas, ideasToShow, besideYours, passedAfterShowing, ideasNow, refreshIdeas } from '../js/ideas.js';
 
 const app = 'https://example.com/packing/';
 const throws = (fn) => { try { fn(); } catch (err) { return err.message; } return ''; };
@@ -73,10 +73,10 @@ test('ideas: opening an old link again neither repeats a pick nor brings back an
   equal(keepIdeas([pick('a', '2027-02-01', { now: 30 })], kept).map((it) => it.now), [30, 60], 'a newer price replaces the older one');
 });
 
-test('ideas: the oldest picks drop off once there are twelve', () => {
-  const old = Array.from({ length: 12 }, (_, i) => pick(`old${i}`, '2026-12-24'));
+test('ideas: the oldest picks drop off once there are sixty', () => {
+  const old = Array.from({ length: 60 }, (_, i) => pick(`old${i}`, '2026-12-24'));
   const kept = names(keepIdeas([pick('new', '2027-01-01')], old));
-  equal([kept.length, kept[0], kept.includes('old11')], [12, 'new', false]);
+  equal([kept.length, kept[0], kept.includes('old59')], [60, 'new', false]);
 });
 
 test('ideas: a pick is hidden once you say it is not for you, or once it is in My clothes', () => {
@@ -97,14 +97,56 @@ test('ideas: each pick is compared with the same kind of thing you own', () => {
 });
 
 test('ideas: picks you have hidden do not push out ones you may still want', () => {
-  const month = (name, day) => Array.from({ length: 6 }, (_, i) => pick(`${name}${i}`, day));
+  const month = (name, day) => Array.from({ length: 30 }, (_, i) => pick(`${name}${i}`, day));
   const before = [...month('feb', '2027-02-01'), ...month('jan', '2027-01-01')];
   const passed = month('feb', '2027-02-01').map((it) => it.url);
   const kept = names(keepIdeas(month('mar', '2027-03-01'), ideasToShow({ ideas: before, passed }, [])));
-  equal([kept.length, kept.includes('jan5'), kept.includes('feb0')], [12, true, false]);
+  equal([kept.length, kept.includes('jan29'), kept.includes('feb0')], [60, true, false]);
 });
 
 test('ideas: showing hidden picks again does not forget ones refused in earlier months', () => {
   const ideas = [pick('a', '2027-01-01'), pick('b', '2027-01-01')];
   equal(passedAfterShowing({ ideas, passed: ['https://shop.example/old', 'https://shop.example/a'] }), ['https://shop.example/old']);
+});
+
+const batch = (n, day = '2027-01-01', name = 'p') => Array.from({ length: n }, (_, i) => pick(`${name}${i}`, day));
+const shown = (ideas) => names(ideasNow(ideas).now).join(' ');
+
+test('ideas: six show at a time, and refreshing brings the next six', () => {
+  let ideas = batch(14);
+  equal([shown(ideas), ideasNow(ideas).left], ['p0 p1 p2 p3 p4 p5', 8]);
+  ideas = refreshIdeas(ideas, ideasNow(ideas).now);
+  equal([shown(ideas), ideasNow(ideas).left], ['p6 p7 p8 p9 p10 p11', 2]);
+  ideas = refreshIdeas(ideas, ideasNow(ideas).now);
+  equal([shown(ideas), ideasNow(ideas).left], ['p12 p13 p0 p1 p2 p3', 0], 'the last two, then round again');
+  equal(names(ideas), names(batch(14)), 'nothing is lost');
+});
+
+test('ideas: hiding one of the six lets the next one in', () => {
+  const ideas = batch(8);
+  equal(shown(ideasToShow({ ideas, passed: [ideas[1].url] }, [])), 'p0 p2 p3 p4 p5 p6');
+});
+
+test('ideas: new picks show before any already seen', () => {
+  const seen = refreshIdeas(batch(6), ideasNow(batch(6)).now);
+  equal(shown(keepIdeas(batch(3, '2027-02-01', 'new'), seen)), 'new0 new1 new2 p0 p1 p2');
+});
+
+test('ideas: a link cannot say what you have seen', () => {
+  equal(read({ ...shirt, seen: 5 })[0].seen, undefined);
+});
+
+const press = (ideas) => refreshIdeas(ideas, ideasNow(ideas).now);
+
+test('ideas: older picks come round again straight after new ones, however often they were shown', () => {
+  let ideas = batch(12);
+  for (let i = 0; i < 10; i++) ideas = press(ideas);
+  ideas = press(press(keepIdeas(batch(12, '2027-02-01', 'new'), ideas)));
+  equal(shown(ideas), 'p0 p1 p2 p3 p4 p5');
+});
+
+test('ideas: a pick sent again is still known to be seen, so the new one shows', () => {
+  const seen = press(press(batch(8)));
+  const ideas = keepIdeas([...batch(8), pick('new', '2027-01-01')], seen);
+  equal([names(ideasNow(ideas).now).includes('new'), ideasNow(ideas).left], [true, 0]);
 });

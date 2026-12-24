@@ -5,7 +5,7 @@ import { readClothes } from '../importer.js';
 import { nextBuys } from '../nextbuy.js';
 import { shopLinks, savingsLink, briefForClaude, siteFrom, usualShops, leaveOut, COUNTRIES, FITS, DEFAULT_SHOPPING } from '../shops.js';
 import { SIZES, LONGEST, cleanSizes, readSizesLink } from '../sizes.js';
-import { readIdeasLink, keepIdeas, ideasToShow, passedAfterShowing, besideYours, shopOf } from '../ideas.js';
+import { readIdeasLink, keepIdeas, ideasToShow, ideasNow, refreshIdeas, passedAfterShowing, besideYours, shopOf } from '../ideas.js';
 import { todayISO } from '../weather.js';
 import { state, setShopping } from '../state.js';
 import { draftItem } from './inventory.js';
@@ -96,15 +96,22 @@ function idea(it) {
   </li>`;
 }
 
-// One group for each day the prices were checked, newest first.
+// Six picks at a time, in one group for each day the prices were checked, newest first.
 function different() {
-  const ideas = ideasToShow(shopping(), state.inventory);
-  if (!ideas.length) return '';
+  const all = ideasToShow(shopping(), state.inventory);
+  if (!all.length) return '';
+  const { now, left } = ideasNow(all);
+  const ideas = all.filter((it) => now.includes(it)); // back in date order
+  const more = all.length > ideas.length;
+  const refresh = (place) => (more ? `<button type="button" class="secondary ${place}" data-refresh aria-describedby="ideas-rest">Refresh</button>` : '');
+  const rest = !more ? 'That is every pick so far. More arrive when Claude next searches.'
+    : left ? `Refresh shows others: ${left} more to see.` : 'You have seen them all, so Refresh goes round again.';
   const days = [...new Set(ideas.map((it) => it.checked))];
-  return `<section class="buy-group ideas" aria-labelledby="buy-ideas"><h2 id="buy-ideas" tabindex="-1">Something different</h2>
-    <p class="help">Pieces on sale that are unlike what you own. Stock and prices change, so check the shop's page.</p>
+  return `<section class="buy-group ideas" aria-labelledby="buy-ideas"><div class="ideas-head"><h2 id="buy-ideas" tabindex="-1">Something different</h2>${refresh('at-top')}</div>
+    <p class="help">Pieces on sale that are unlike what you own. Stock and prices change, so check the shop's page. <span id="ideas-rest">${rest}</span></p>
     ${days.map((day, i) => `<h3>${i ? 'Earlier picks, prices' : 'Prices'} from ${fmtDate(day, { day: 'numeric', month: 'long' })}</h3>
     <ul>${ideas.filter((it) => it.checked === day).map(idea).join('')}</ul>`).join('')}
+    ${refresh('at-end')}
   </section>`;
 }
 
@@ -305,6 +312,12 @@ export function initBuy() {
     } else if (bought) {
       const it = shopping().ideas.find((x) => x.url === bought);
       if (it) draftItem(readClothes(it).item || { name: it.name, category: 'top', tags: ['casual'], qty: 1 });
+    } else if (e.target.closest('[data-refresh]')) {
+      const { now } = ideasNow(ideasToShow(shopping(), state.inventory));
+      const atEnd = e.target.closest('.at-end');
+      setShopping({ ideas: refreshIdeas(shopping().ideas, now) });
+      if (atEnd) $('#buy-ideas').scrollIntoView({ block: 'start' });
+      (atEnd ? $('#buy-ideas') : $('[data-refresh]')).focus({ preventScroll: true });
     } else if (pass) {
       const before = shopping().passed;
       setShopping({ passed: [...before, pass] });

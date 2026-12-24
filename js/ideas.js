@@ -5,7 +5,8 @@ import { CATEGORIES, COLOURS, MATERIALS, findKind } from './catalog.js';
 import { packed } from './receipts.js';
 
 const MARK = '#ideas=';
-const MOST = 12; // picks kept at once
+const MOST = 60; // picks kept at once
+const AT_ONCE = 6; // picks on show
 const LONGEST = 500; // web address
 // Where most small shops keep their photos, and Google Shopping's own small copies.
 const PICTURES = /^(cdn\.shopify|encrypted-tbn\d\.gstatic)\.com$/;
@@ -68,11 +69,17 @@ export function readIdeasLink(text) {
   return ideas;
 }
 
+// `seen` numbers the refresh that last moved a pick on; a pick without it has not been seen yet.
+const lastSeen = (it) => it.seen || 0;
+
 // The picks to remember: newest first, each piece once with its latest price. Give it only the kept
 // ones still showing, so that hidden ones do not use up the room.
 export function keepIdeas(fresh, kept = []) {
   const all = [...fresh, ...kept].sort((a, b) => b.checked.localeCompare(a.checked));
-  return all.filter((it, i) => all.findIndex((x) => x.url === it.url) === i).slice(0, MOST);
+  return all.filter((it, i) => all.findIndex((x) => x.url === it.url) === i).slice(0, MOST).map((it) => {
+    const seen = lastSeen(kept.find((x) => x.url === it.url) || it);
+    return seen ? { ...it, seen } : it;
+  });
 }
 
 const spelled = (it) => it.name.trim().toLowerCase();
@@ -81,6 +88,19 @@ const spelled = (it) => it.name.trim().toLowerCase();
 export function ideasToShow({ ideas = [], passed = [] }, inventory) {
   const owned = new Set(inventory.map(spelled));
   return ideas.filter((it) => !passed.includes(it.url) && !owned.has(spelled(it)));
+}
+
+// The six to show, unseen ones first and then those seen longest ago, and how many more there are
+// that you have not seen yet.
+export function ideasNow(ideas) {
+  const now = [...ideas].sort((a, b) => lastSeen(a) - lastSeen(b)).slice(0, AT_ONCE);
+  return { now, left: ideas.filter((it) => !lastSeen(it) && !now.includes(it)).length };
+}
+
+// Marks the ones on show as seen, so that others come forward.
+export function refreshIdeas(ideas, now) {
+  const seen = Math.max(0, ...ideas.map(lastSeen)) + 1;
+  return ideas.map((it) => (now.some((x) => x.url === it.url) ? { ...it, seen } : it));
 }
 
 // What stays refused once the hidden picks in the list are shown again: those from earlier months.
