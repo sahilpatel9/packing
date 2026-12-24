@@ -1,6 +1,6 @@
 // Where to look for something on the "What to buy" list: search links, and text to paste to Claude.
-// Pure functions only. The app never contacts a shop itself; a link opens only when you press it,
-// and carries nothing but the search words.
+// Pure functions only. A link opens only when you press it, and carries nothing but the search
+// words. The app never contacts a shop itself, except to show the photos of picks from ideas.js.
 
 import { COLOURS } from './catalog.js';
 import { SIZES, cleanSizes } from './sizes.js';
@@ -108,8 +108,8 @@ export const FITS = [
   { id: 'womens', label: "Women's" },
 ];
 
-// `without` lists the sites of usual shops you have left out.
-export const DEFAULT_SHOPPING = { countries: ['uk', 'ke'], custom: [], without: [], fit: '', sizes: {}, notes: '', skip: [] };
+// `without` lists the sites of usual shops you have left out. `ideas` and `passed` are explained in ideas.js.
+export const DEFAULT_SHOPPING = { countries: ['uk', 'ke'], custom: [], without: [], fit: '', sizes: {}, notes: '', skip: [], ideas: [], passed: [] };
 
 // A typed favourite has no path, so "zara.com" and "zara.com/uk" are the same shop.
 const host = ({ site }) => site.split('/')[0];
@@ -171,6 +171,9 @@ export function shopLinks(item, shopping, usual = []) {
     })),
   };
 }
+
+// A search for money back at one shop. Cashback sites have no address for a shop that can be relied on.
+export const savingsLink = (site) => google(`${site} cashback discount code UK`, 'gl=uk&hl=en');
 
 // The site in whatever was typed: "https://www.next.co.uk/men" → "next.co.uk". Null when there is none.
 export function siteFrom(text) {

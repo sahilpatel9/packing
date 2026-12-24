@@ -190,7 +190,8 @@ export function readClothes(raw, headingCategory) {
   const name = String(raw.name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   if (!name) return { reason: 'no name' };
 
-  let kind = raw.kind ? exact(VOCAB.kind, raw.kind) || within(VOCAB.kind, raw.kind)?.id || '' : '';
+  // Claude gives a kind by the app's own id, such as "lightjacket"; a list gives it in words.
+  let kind = raw.kind ? (Object.hasOwn(KIND_CATEGORY, raw.kind) && raw.kind) || exact(VOCAB.kind, raw.kind) || within(VOCAB.kind, raw.kind)?.id || '' : '';
   const nameKind = within(VOCAB.kind, name);
   let category = raw.category ? exact(VOCAB.category, raw.category) || within(VOCAB.category, raw.category)?.id || '' : '';
   category ||= headingCategory || '';

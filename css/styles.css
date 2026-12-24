@@ -314,6 +314,25 @@ p.empty { padding-top: 12px; }
 .buy-actions button.link { min-height: 44px; }
 .buy-notes { display: grid; gap: 6px; max-width: 76ch; margin-top: 30px; color: var(--muted); font-size: 14.5px; }
 .buy-notes strong { color: var(--ink); font-weight: 600; }
+/* Something different: the shops' photos carry it, with plain text below and no boxes. */
+.ideas .help { margin-top: 8px; max-width: 70ch; }
+.ideas h3 { margin-top: 22px; color: var(--muted); font-size: 15px; font-weight: 550; letter-spacing: 0; }
+.buy-group.ideas > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 36px 28px; border-radius: 0; background: none; box-shadow: none; }
+.idea { display: flex; flex-direction: column; font-size: 14.5px; }
+.idea-photo { overflow: hidden; margin-bottom: 14px; border-radius: 18px; background: #eceef0; }
+.idea-photo img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.idea h4 { font-size: 18px; line-height: 1.25; }
+.idea h4 a { color: var(--ink); text-decoration-color: transparent; }
+.idea h4 a:hover, .idea-photo:hover + h4 a { text-decoration-color: currentColor; }
+.idea-price { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 8px; font-variant-numeric: tabular-nums; }
+.idea-price strong { font-size: 18px; font-weight: 650; }
+.idea-price span, .idea .idea-shop, .idea .beside { color: var(--muted); }
+.idea-price em { color: var(--accent-deep); font-style: normal; font-weight: 600; }
+.beside { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; }
+.beside .fold { flex: none; width: 22px; height: 12px; border-radius: 3.5px; box-shadow: inset 0 0 0 1px light-dark(rgb(15 40 80 / 0.22), rgb(255 255 255 / 0.3)); }
+.idea-shop { margin-top: 8px; overflow-wrap: anywhere; }
+.idea .buy-actions { margin-top: auto; padding-top: 6px; }
+.idea .buy-actions a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 550; }
 /* Your shops and sizes: plain lists, quieter than the suggestions above them. */
 .yours { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 34px 56px; margin-top: 38px; }
 .yours h2 { font-size: 24px; font-weight: 550; letter-spacing: -0.03em; }

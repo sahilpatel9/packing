@@ -1,9 +1,11 @@
 // The "What to buy" screen: what to get next, what you own that comes closest, and where to look for it.
 
 import { COLOURS } from '../catalog.js';
+import { readClothes } from '../importer.js';
 import { nextBuys } from '../nextbuy.js';
-import { shopLinks, briefForClaude, siteFrom, usualShops, leaveOut, COUNTRIES, FITS, DEFAULT_SHOPPING } from '../shops.js';
+import { shopLinks, savingsLink, briefForClaude, siteFrom, usualShops, leaveOut, COUNTRIES, FITS, DEFAULT_SHOPPING } from '../shops.js';
 import { SIZES, LONGEST, cleanSizes, readSizesLink } from '../sizes.js';
+import { readIdeasLink, keepIdeas, ideasToShow, passedAfterShowing, besideYours, shopOf } from '../ideas.js';
 import { todayISO } from '../weather.js';
 import { state, setShopping } from '../state.js';
 import { draftItem } from './inventory.js';
@@ -64,6 +66,48 @@ function entry(it) {
 
 const group = (id, title, items) => (items.length ? `<section class="buy-group" aria-labelledby="${id}"><h2 id="${id}">${title}</h2><ul>${items.map(entry).join('')}</ul></section>` : '');
 
+const pounds = (n) => `£${Number.isInteger(n) ? n : n.toFixed(2)}`;
+
+function beside(it) {
+  const own = state.inventory.length && besideYours(it, state.inventory);
+  if (!own) return '';
+  const colour = colourOf(it.colour)?.label.toLowerCase();
+  const text = !own.count ? 'You own nothing of this kind.'
+    : own.same.length ? `You own ${own.count} of this kind. Same colour: ${joined(own.same, 'and')}.`
+      : `You own ${own.count} of this kind${colour ? `, none ${colour}` : ''}.`;
+  return `<p class="beside">${colour ? fold(colourOf(it.colour)) : ''}<span>${esc(text)}</span></p>`;
+}
+
+function idea(it) {
+  const site = shopOf(it);
+  const page = `href="${esc(it.url)}" target="_blank" rel="noopener noreferrer"`;
+  return `<li class="idea">
+    ${it.photo ? `<a class="idea-photo" ${page} tabindex="-1" aria-hidden="true"><img src="${esc(it.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>` : ''}
+    <h4><a ${page}>${esc(it.name)}</a></h4>
+    <p class="idea-price"><strong>${pounds(it.now)}</strong>${it.was ? ` <span>was ${pounds(it.was)}</span> <em>${Math.round(100 * (1 - it.now / it.was))}% off</em>` : ''}</p>
+    ${it.why ? `<p>${esc(it.why)}</p>` : ''}
+    ${beside(it)}
+    <p class="idea-shop">${esc([site, it.stock, it.saving].filter(Boolean).join('. '))}.</p>
+    <div class="buy-actions">
+      <a class="link" href="${esc(savingsLink(site))}" target="_blank" rel="noopener noreferrer" aria-label="Check cashback and codes for ${esc(site)}">Check cashback and codes</a>
+      <button type="button" class="link" data-bought="${esc(it.url)}" aria-label="Add to my clothes: ${esc(it.name)}">Add to my clothes</button>
+      <button type="button" class="link" data-pass="${esc(it.url)}" aria-label="Not for me: ${esc(it.name)}">Not for me</button>
+    </div>
+  </li>`;
+}
+
+// One group for each day the prices were checked, newest first.
+function different() {
+  const ideas = ideasToShow(shopping(), state.inventory);
+  if (!ideas.length) return '';
+  const days = [...new Set(ideas.map((it) => it.checked))];
+  return `<section class="buy-group ideas" aria-labelledby="buy-ideas"><h2 id="buy-ideas" tabindex="-1">Something different</h2>
+    <p class="help">Pieces on sale that are unlike what you own. Stock and prices change, so check the shop's page.</p>
+    ${days.map((day, i) => `<h3>${i ? 'Earlier picks, prices' : 'Prices'} from ${fmtDate(day, { day: 'numeric', month: 'long' })}</h3>
+    <ul>${ideas.filter((it) => it.checked === day).map(idea).join('')}</ul>`).join('')}
+  </section>`;
+}
+
 // Shown whether or not there is anything to buy, so you can check them before you need them.
 function yours() {
   const { without, sizes } = shopping();
@@ -87,22 +131,25 @@ export function renderBuy() {
   if ($('#view-buy').hidden) return; // worked out afresh each time the screen is opened
   const root = $('#buy-list');
   const { items, plenty, unrecorded, skipped } = current();
+  const passed = shopping().ideas.filter((it) => shopping().passed.includes(it.url)).length;
   $('#buy-count').textContent = items.length ? plural(items.reduce((sum, it) => sum + it.buy, 0), 'piece') : '';
   $('#copy-brief').hidden = !items.length;
   if (!state.inventory.length) {
     root.innerHTML = `<div class="empty"><h2>Add your clothes first</h2>
-      <p>This list compares what you own with your trips and a wardrobe that copes with most weather. Start under <a href="#clothes">My clothes</a>.</p></div>`;
+      <p>This list compares what you own with your trips and a wardrobe that copes with most weather. Start under <a href="#clothes">My clothes</a>.</p></div>${different()}`;
     return;
   }
   root.innerHTML = `
     ${items.length ? '' : '<div class="empty"><h2>Nothing to buy</h2><p>Your clothes cover your upcoming trips and the basics the app can check.</p></div>'}
     ${group('buy-trips', 'For your trips', items.filter((it) => it.trips.length))}
     ${group('buy-gaps', 'Gaps in your wardrobe', items.filter((it) => !it.trips.length))}
+    ${different()}
     ${yours()}
     <div class="buy-notes">
       ${plenty.length ? `<p><strong>No need for more:</strong> ${plenty.map((p) => `${esc(p.label.toLowerCase().replace('t-shirt', 'T-shirt'))} (you have ${p.count})`).join(', ')}.</p>` : ''}
       ${unrecorded.length ? `<p><strong>Not checked,</strong> because My clothes has none recorded: ${esc(unrecorded.join(', '))}.</p>` : ''}
       ${skipped ? `<p>${skipped === 1 ? '1 suggestion is' : `${skipped} suggestions are`} hidden. <button type="button" class="link" data-unskip>Show again</button></p>` : ''}
+      ${passed ? `<p>${plural(passed, 'pick')} under Something different ${passed === 1 ? 'is' : 'are'} hidden. <button type="button" class="link" data-unpass>Show again</button></p>` : ''}
     </div>`;
 }
 
@@ -171,6 +218,25 @@ export function openSizesLink(link) {
   }
 }
 
+// Shows the picks in a link and keeps them, with Undo. Returns why it could not, or ''.
+export function openIdeasLink(link) {
+  let fresh;
+  try {
+    fresh = readIdeasLink(link);
+  } catch (err) {
+    return err.message;
+  }
+  const { ideas: before } = shopping();
+  const added = ideasToShow({ ...shopping(), ideas: fresh }, state.inventory).filter((it) => !before.some((x) => x.url === it.url));
+  setShopping({ ideas: keepIdeas(fresh, ideasToShow(shopping(), state.inventory)) });
+  const title = $('#buy-ideas');
+  title?.scrollIntoView({ block: 'start' });
+  title?.focus({ preventScroll: true });
+  if (added.length) toast(`${plural(added.length, 'new pick')}.`, () => setShopping({ ideas: before }));
+  else toast('You have already seen these picks.');
+  return '';
+}
+
 const chip = (type, name, x) => `<label class="chip"><input type="${type}" name="${name}" value="${esc(x.id)}"><span>${esc(x.label)}</span></label>`;
 
 export function initBuy() {
@@ -221,9 +287,13 @@ export function initBuy() {
     }
   });
 
+  // A shop may take a photo down. Errors on pictures do not bubble, so this listens on the way in.
+  $('#buy-list').addEventListener('error', (e) => { e.target.closest('.idea-photo')?.remove(); }, true);
   $('#buy-list').addEventListener('click', (e) => {
     const got = e.target.closest('[data-got]')?.dataset.got;
     const skip = e.target.closest('[data-skip]')?.dataset.skip;
+    const bought = e.target.closest('[data-bought]')?.dataset.bought;
+    const pass = e.target.closest('[data-pass]')?.dataset.pass;
     if (got) {
       const item = current().items.find((it) => it.key === got);
       if (item) draftItem(item.draft);
@@ -231,6 +301,17 @@ export function initBuy() {
       const before = shopping().skip;
       setShopping({ skip: [...before, skip] });
       toast('Hidden from this list.', () => setShopping({ skip: before }));
+      $('#buy-title').focus({ preventScroll: true });
+    } else if (bought) {
+      const it = shopping().ideas.find((x) => x.url === bought);
+      if (it) draftItem(readClothes(it).item || { name: it.name, category: 'top', tags: ['casual'], qty: 1 });
+    } else if (pass) {
+      const before = shopping().passed;
+      setShopping({ passed: [...before, pass] });
+      toast('Hidden. It will not be suggested again.', () => setShopping({ passed: before }));
+      ($('#buy-ideas') || $('#buy-title')).focus({ preventScroll: true });
+    } else if (e.target.closest('[data-unpass]')) {
+      setShopping({ passed: passedAfterShowing(shopping()) });
       $('#buy-title').focus({ preventScroll: true });
     } else if (e.target.closest('[data-sizes]')) {
       openSizes();

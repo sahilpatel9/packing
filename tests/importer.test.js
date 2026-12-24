@@ -1,6 +1,6 @@
 import { test, assert, equal, makeDays, findItem } from './harness.js';
-import { parseClothesMarkdown, clothesTemplate } from '../js/importer.js';
-import { CATEGORIES, COLOURS, MATERIALS, WARMTHS, TAGS, findKind } from '../js/catalog.js';
+import { parseClothesMarkdown, clothesTemplate, readClothes } from '../js/importer.js';
+import { CATEGORIES, KINDS, COLOURS, MATERIALS, WARMTHS, TAGS, findKind } from '../js/catalog.js';
 import { buildPackingList } from '../js/rules.js';
 import { matchInventory } from '../js/rotation.js';
 
@@ -154,4 +154,11 @@ test('material: quick-dry tops are chosen first when washing in the sink', () =>
   ];
   const sink = matchInventory(buildPackingList(trip({ laundry: { mode: 'sink', every: 2 } }), days), clothes);
   equal(picksFor(sink, 'top-short')[0], 'Merino tee');
+});
+
+test('importer: the kinds the app itself uses are all understood, whatever the name says', () => {
+  for (const [category, kinds] of Object.entries(KINDS)) {
+    for (const { id } of kinds) equal(readClothes({ name: 'Rust suede thing', category, kind: id }).item.kind, id);
+  }
+  equal(readClothes({ name: 'Rust suede thing', category: 'outerwear', kind: 'constructor' }).item.kind, '');
 });

@@ -231,6 +231,9 @@ export function draftItem(draft) {
   resetForm(draft);
   closeAfterAdding = true;
   $('#item-qty').value = draft.qty;
+  $('#item-name').value = draft.name || '';
+  $('#item-colour').value = draft.colour || '';
+  paintDot();
   openItem('#item-name');
 }
 
