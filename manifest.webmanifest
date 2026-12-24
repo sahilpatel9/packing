@@ -1,6 +1,6 @@
 {
-  "name": "Packing",
-  "short_name": "Packing",
+  "name": "Outfitter",
+  "short_name": "Outfitter",
   "description": "Packing lists from the weather, your plans and your laundry.",
   "start_url": "./",
   "scope": "./",

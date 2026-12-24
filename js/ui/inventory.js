@@ -148,7 +148,7 @@ export function initInventory() {
   });
 
   // ---- Backup
-  $('#backup-download').addEventListener('click', () => download('packing-backup.json', JSON.stringify(exportData(), null, 2), 'application/json'));
+  $('#backup-download').addEventListener('click', () => download('outfitter-backup.json', JSON.stringify(exportData(), null, 2), 'application/json'));
   $('#backup-restore').addEventListener('click', () => $('#backup-file').click());
   $('#backup-file').addEventListener('change', async (e) => {
     const file = e.target.files[0];

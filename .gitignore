@@ -1,3 +1,4 @@
 # Personal files the app saves or reads. This repo is public, so they must never be committed.
 packing-backup*.json
+outfitter-backup*.json
 my-clothes*.md

@@ -2,6 +2,7 @@
 
 import { COLOURS, MATERIALS, findKind } from './catalog.js';
 
+// Saved under the app's first name, Packing. Renaming these would lose everyone's clothes and trips.
 const KEYS = { inventory: 'packing.inventory', trips: 'packing.trips', prefs: 'packing.prefs' };
 const DEFAULT_PREFS = { unit: 'C', theme: 'light' }; // theme: 'light' or 'dark'
 
@@ -51,7 +52,7 @@ export function exportData() {
   return { app: 'packing', version: 1, exportedAt: new Date().toISOString(), inventory: loadInventory(), trips: loadTrips(), prefs: loadPrefs() };
 }
 
-// Calls `fn` when Packing saves something in another tab.
+// Calls `fn` when Outfitter saves something in another tab.
 export const onOtherTab = (fn) => window.addEventListener('storage', (e) => {
   if (e.key === null || Object.values(KEYS).includes(e.key)) fn();
 });
@@ -62,7 +63,7 @@ export function parseBackup(text) {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('That file is not a packing backup (it is not valid JSON).');
+    throw new Error('That file is not an Outfitter backup (it is not valid JSON).');
   }
   if (!data || !Array.isArray(data.inventory)) throw new Error('That file has no clothes list in it.');
   const inventory = data.inventory

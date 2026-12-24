@@ -1,18 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#6fb6ff"/>
-      <stop offset="1" stop-color="#1f6fe0"/>
-    </linearGradient>
-  </defs>
-  <rect width="1024" height="1024" fill="url(#sky)"/>
-  <!-- handle -->
-  <rect x="392" y="236" width="240" height="200" rx="64" fill="none" stroke="#ffffff" stroke-width="56"/>
-  <!-- case -->
-  <rect x="212" y="356" width="600" height="440" rx="84" fill="#ffffff"/>
-  <!-- feet -->
-  <rect x="312" y="780" width="84" height="52" rx="20" fill="#ffffff"/>
-  <rect x="628" y="780" width="84" height="52" rx="20" fill="#ffffff"/>
-  <!-- packed -->
-  <path d="M388 580 L474 666 L640 494" fill="none" stroke="#1f6fe0" stroke-width="68" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024">
+  <rect width="512" height="512" fill="#6fb6ff"/>
+  <!-- T-shirt -->
+  <path d="M190 118L98 170l36 82 44-20V400H334V232l44 20 36-82-92-52C308 162 204 162 190 118Z" fill="#ffffff" stroke="#ffffff" stroke-width="28" stroke-linejoin="round"/>
+  <!-- sun -->
+  <circle cx="256" cy="290" r="34" fill="#ff9f1c"/>
+  <path d="M256 238v-10M256 342v10M204 290h-10M308 290h10M219 253l-7-7M293 253l7-7M219 327l-7 7M293 327l7 7" fill="none" stroke="#ff9f1c" stroke-width="14" stroke-linecap="round"/>
 </svg>
