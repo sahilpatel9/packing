@@ -108,7 +108,7 @@ label, legend { padding: 0; font-size: 14px; font-weight: 550; }
 .hint { margin-bottom: 16px; max-width: 70ch; }
 .error { color: var(--alert); font-size: 14.5px; font-weight: 550; }
 
-input[type='text'], input[type='search'], input[type='date'], input[type='number'], select {
+input[type='text'], input[type='password'], input[type='search'], input[type='date'], input[type='number'], select {
   width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px;
   border: 1px solid transparent; border-radius: 11px;
   background: var(--field); color: var(--ink); font: inherit; font-size: 16px;
@@ -397,6 +397,9 @@ p.empty { padding-top: 12px; }
 .sheet-actions .secondary { width: auto; min-width: 104px; min-height: 50px; padding: 0 20px; }
 .sheet-actions .danger { grid-column: 1 / -1; justify-self: start; min-height: 44px; color: var(--alert); }
 .sheet .actions .link { min-height: 44px; }
+#sync-off, #sync-on { display: grid; gap: 12px; }
+#sync-off summary { width: fit-content; padding: 10px 0; color: var(--accent-deep); font-size: 14px; font-weight: 550; cursor: pointer; }
+#sync-off ol { display: grid; gap: 8px; margin: 4px 0 8px; padding-left: 22px; font-size: 14.5px; }
 html:has(dialog[open]) { overflow: hidden; }
 
 /* Clothes from email receipts: one group a receipt, with the button always in reach below a long list. */

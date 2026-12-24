@@ -20,6 +20,7 @@ import './live.test.js';
 import './ideas.test.js';
 import './update.test.js';
 import './receipts.test.js';
+import './sync.test.js';
 
 const failed = results.filter((r) => !r.ok);
 const out = typeof print === 'function' ? print : console.log;

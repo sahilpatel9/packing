@@ -4,7 +4,7 @@ import { TRIP_TYPES, ACTIVITIES, LAUNDRY_MODES, REWEAR, PACK_STYLES, EVENINGS, D
 import { eveningDays } from '../rules.js';
 import { readTripText, describeFound } from '../describe.js';
 import { searchPlaces, fetchTripWeather, todayISO, daysBetween } from '../weather.js';
-import { state, currentTrip, upsertTrip, setTrips, notify } from '../state.js';
+import { state, currentTrip, upsertTrip, setTrips, notify, onReload } from '../state.js';
 import { uid } from '../store.js';
 import { $, $$, esc, plural, fmtDate, tripTitle, placeLine, toast } from './dom.js';
 import { packedCount } from './results.js';
@@ -21,6 +21,8 @@ let editing = false;
 let building = null;
 // What the description box last ticked, so editing the words only changes what the words set.
 let seen = { types: [], activities: {} };
+// The form as last filled in or saved, to tell whether it holds anything that is not saved yet.
+let settled = '';
 
 const chip = (name, type, value, label) =>
   `<label class="chip"><input type="${type}" name="${name}" value="${value}"><span>${esc(label)}</span></label>`;
@@ -38,6 +40,7 @@ export function initTripForm() {
     </li>`).join('');
 
   fillForm(currentTrip());
+  onReload(refillForm);
 
   const input = $('#place-input');
   input.addEventListener('input', () => {
@@ -295,6 +298,15 @@ export function fillForm(trip) {
   $(`input[name="evenings"][value="${evenings}"]`).checked = true;
   showError('');
   syncForm();
+  settled = formNow();
+}
+
+const formNow = () => JSON.stringify([picked?.id, $('#start').value, $('#end').value, readForm()]);
+
+// The trip has changed on another device or tab. An open form saves every field at once, so the old
+// ones would undo that. A form with something unsaved in it is left alone.
+function refillForm() {
+  if (currentTrip() && formNow() === settled) fillForm(currentTrip());
 }
 
 function showError(message) {
@@ -322,7 +334,9 @@ const sameWeather = (trip) => isFor(trip, { place: picked, start: $('#start').va
 function onChange() {
   syncForm();
   const trip = currentTrip();
-  if (sameWeather(trip)) upsertTrip({ ...trip, ...readForm() });
+  if (!sameWeather(trip)) return;
+  upsertTrip({ ...trip, ...readForm() });
+  settled = formNow();
 }
 
 async function onSubmit(e) {

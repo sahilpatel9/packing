@@ -1,9 +1,12 @@
-// Everything is kept in this browser's localStorage. Export gives a backup file.
+// Everything is kept in this browser's localStorage. Export gives a backup file. With syncing on,
+// clothes, trips and shopping settings are also in a private GitHub repository: see sync.js.
 
 import { COLOURS, MATERIALS, findKind } from './catalog.js';
 
 // Saved under the app's first name, Packing. Renaming these would lose everyone's clothes and trips.
 const KEYS = { inventory: 'packing.inventory', trips: 'packing.trips', prefs: 'packing.prefs' };
+const SYNC = 'packing.sync'; // { key, owner, joined, at }. Never part of a backup: the key is private.
+const SYNCED = 'packing.synced'; // what this device and the shared copy last agreed on, see sync.js
 const DEFAULT_PREFS = { unit: 'C', theme: 'light' }; // theme: 'light' or 'dark'
 
 function read(key, fallback) {
@@ -15,9 +18,13 @@ function read(key, fallback) {
   }
 }
 
+const savers = new Set();
+export const onSave = (fn) => savers.add(fn);
+
 function write(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    if (Object.values(KEYS).includes(key)) savers.forEach((fn) => fn());
     return true;
   } catch {
     return false;
@@ -32,6 +39,21 @@ export const loadTrips = () => read(KEYS.trips, []);
 export const saveTrips = (trips) => write(KEYS.trips, trips);
 export const loadPrefs = () => ({ ...DEFAULT_PREFS, ...read(KEYS.prefs, {}) });
 export const savePrefs = (prefs) => write(KEYS.prefs, prefs);
+
+export const loadSync = () => read(SYNC, null);
+export const saveSync = (sync) => write(SYNC, sync);
+export const loadSynced = () => read(SYNCED, {});
+export const saveSynced = (records) => write(SYNCED, records);
+export function forgetSync() {
+  localStorage.removeItem(SYNC);
+  localStorage.removeItem(SYNCED);
+}
+
+// As stored, with null for anything missing or damaged, which must not be mistaken for empty.
+export function loadRaw() {
+  const list = (x) => (Array.isArray(x) ? x : null);
+  return { inventory: list(read(KEYS.inventory, null)), trips: list(read(KEYS.trips, null)), prefs: read(KEYS.prefs, null) };
+}
 
 // The open trip is not normally remembered, but reloading for an update should not close it.
 const REOPEN = 'packing.reopen';

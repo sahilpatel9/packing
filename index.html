@@ -37,6 +37,7 @@ if ('serviceWorker' in navigator) {
 <header class="top">
   <a class="brand" href="#plan">Outfitter</a>
   <div class="update" id="update" role="status"></div>
+  <div class="update" id="sync-alert" role="status"></div>
   <nav aria-label="Sections">
     <a href="#plan" data-nav="plan">Plan a trip</a>
     <a href="#clothes" data-nav="clothes">My clothes</a>
@@ -258,9 +259,38 @@ if ('serviceWorker' in navigator) {
     <input type="file" id="import-file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
     <div class="report" id="import-report" role="status" hidden></div>
   </section>
+  <section aria-labelledby="sync-title">
+    <h3 id="sync-title">Sync your devices</h3>
+    <div id="sync-off">
+      <p class="help" id="sync-help">Keep the same clothes, trips, sizes and price ranges on your phone and Mac, through a private space in your GitHub account.</p>
+      <details>
+        <summary>How to get a key</summary>
+        <ol>
+          <li>Open <a id="sync-new-key" target="_blank" rel="noopener">GitHub's new key page</a> and sign in.</li>
+          <li>Under Repository access, choose Only select repositories, then pick outfitter-data.</li>
+          <li>Under Permissions, check that Contents says Read and write.</li>
+          <li>Generate the key, copy it, and paste it here. GitHub shows it only once.</li>
+        </ol>
+      </details>
+      <form id="sync-form" novalidate>
+        <div class="with-button">
+          <input id="sync-key" type="password" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="GitHub key" aria-label="GitHub key" aria-describedby="sync-help">
+          <button type="submit" class="secondary" id="sync-connect">Connect</button>
+        </div>
+      </form>
+    </div>
+    <p class="error" id="sync-error" role="alert" hidden></p>
+    <div id="sync-on" hidden>
+      <p class="help" id="sync-status" role="status"></p>
+      <div class="actions">
+        <button type="button" class="secondary" id="sync-now">Sync now</button>
+        <button type="button" class="link" id="sync-stop">Stop syncing on this device</button>
+      </div>
+    </div>
+  </section>
   <section aria-labelledby="backup-title">
     <h3 id="backup-title">Backup</h3>
-    <p class="help">Your clothes and trips are kept only in this app. A backup file lets you bring them back or move them to another device.</p>
+    <p class="help">A backup file lets you bring your clothes and trips back, or move them to another device.</p>
     <div class="actions">
       <button type="button" class="secondary" id="backup-download">Download backup</button>
       <button type="button" class="link" id="backup-restore">Restore from backup</button>

@@ -11,6 +11,16 @@ export function test(name, fn) {
   }
 }
 
+// For things that wait. Call it with `await` at the top level of a test file.
+export async function testAsync(name, fn) {
+  try {
+    await fn();
+    results.push({ name, ok: true });
+  } catch (err) {
+    results.push({ name, ok: false, message: String(err && err.message ? err.message : err) });
+  }
+}
+
 export function assert(cond, message = 'assertion failed') {
   if (!cond) throw new Error(message);
 }

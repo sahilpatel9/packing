@@ -12,6 +12,7 @@ import { isSizesLink } from './sizes.js';
 import { isIdeasLink } from './ideas.js';
 import { isPricesLink } from './prices.js';
 import { initReceipts, isReceiptLink, openReceipts } from './ui/receipts.js';
+import { initSync } from './ui/sync.js';
 
 const VIEWS = ['plan', 'clothes', 'buy', 'trips'];
 
@@ -70,6 +71,7 @@ subscribe(renderAll);
 followOtherTabs();
 renderAll();
 showView();
+initSync();
 
 // Never reloads by itself: something may be half typed.
 watchForUpdate(() => { $('#update').innerHTML = '<button type="button">New version: reload</button>'; });
