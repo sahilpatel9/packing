@@ -1,6 +1,6 @@
 // Where to look for something on the "What to buy" list: search links, and text to paste to Claude.
 // Pure functions only. A link opens only when you press it, and carries nothing but the search
-// words. The app never contacts a shop itself, except to show the photos of picks from ideas.js.
+// words. The app itself contacts shops only to show photos of picks, and to search the ones in live.js.
 
 import { COLOURS } from './catalog.js';
 import { PRICED, cleanPrices, priceWords } from './prices.js';
@@ -180,7 +180,7 @@ export const shopLinks = (item, shopping, usual = []) => linksFor(searchWords(it
 export function searchLinks({ text, kind, least, most }, shopping, usual = []) {
   const range = !least && !most && cleanPrices(shopping.prices)[kind];
   const said = range ? priceWords(range) : '';
-  const words = /\b(wo)?m[ea]n('?s)?\b/i.test(text) ? text : [fitLabel(shopping.fit), text].filter(Boolean).join(' ');
+  const words = /\b((wo)?m[ea]n('?s)?|ladies)\b/i.test(text) ? text : [fitLabel(shopping.fit), text].filter(Boolean).join(' ');
   return { ...linksFor(words, shopping, usual, said), range: said };
 }
 

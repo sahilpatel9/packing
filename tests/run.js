@@ -16,6 +16,7 @@ import './shops.test.js';
 import './sizes.test.js';
 import './prices.test.js';
 import './find.test.js';
+import './live.test.js';
 import './ideas.test.js';
 import './update.test.js';
 import './receipts.test.js';

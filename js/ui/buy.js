@@ -5,9 +5,10 @@ import { readClothes } from '../importer.js';
 import { nextBuys } from '../nextbuy.js';
 import { shopLinks, searchLinks, savingsLink, briefForClaude, siteFrom, usualShops, leaveOut, COUNTRIES, FITS, DEFAULT_SHOPPING } from '../shops.js';
 import { SIZES, LONGEST, cleanSizes, readSizesLink } from '../sizes.js';
-import { PRICED, cleanPrices, readPricesLink } from '../prices.js';
+import { PRICED, cleanPrices, priceWords, readPricesLink } from '../prices.js';
 import { readIdeasLink, keepIdeas, ideasToShow, outOfRange, ideasNow, refreshIdeas, passedAfterShowing, besideYours, shopOf } from '../ideas.js';
 import { readSearch, findPicks } from '../find.js';
+import { searchLive, bestPicks, hiddenIn, pricesFor, askedOf } from '../live.js';
 import { todayISO } from '../weather.js';
 import { state, setShopping } from '../state.js';
 import { draftItem } from './inventory.js';
@@ -89,7 +90,7 @@ function idea(it) {
     <p class="idea-price"><strong>${pounds(it.now)}</strong>${it.was ? ` <span>was ${pounds(it.was)}</span> <em>${Math.round(100 * (1 - it.now / it.was))}% off</em>` : ''}</p>
     ${it.why ? `<p>${esc(it.why)}</p>` : ''}
     ${beside(it)}
-    <p class="idea-shop">${esc([site, it.stock, it.saving].filter(Boolean).join('. '))}.</p>
+    <p class="idea-shop">${esc([it.shop || site, it.stock, it.saving].filter(Boolean).join('. '))}.</p>
     <div class="buy-actions">
       <a class="link" href="${esc(savingsLink(site))}" target="_blank" rel="noopener noreferrer" aria-label="Check cashback and codes for ${esc(site)}">Check cashback and codes</a>
       <button type="button" class="link" data-bought="${esc(it.url)}" aria-label="Add to my clothes: ${esc(it.name)}">Add to my clothes</button>
@@ -121,6 +122,65 @@ function different() {
 
 // What you searched for yourself: { text, kind, colour, … }, or null. Forgotten when the app closes.
 let wanted = null;
+// What the shops answered: { answers, asked }, or null while waiting for them.
+let live = null;
+let searches = 0;
+let lastAsked = '';
+const AT_ONCE = 12;
+let showing = AT_ONCE;
+
+const livePicks = () => bestPicks(live.answers, wanted, shopping());
+
+// What to say about the shops' answer, and what to show under it.
+function inShops() {
+  if (!live) return { said: 'Searching the shops…', html: `<ul class="waiting" aria-hidden="true">${'<li class="idea"><span class="idea-photo"></span></li>'.repeat(4)}</ul>` };
+  const { answers, asked } = live;
+  if (!asked) return { said: 'The shops searched here all sell in the UK, which is not ticked.', html: '<p class="help"><button type="button" class="link" data-shops>Change where you shop</button></p>' };
+  if (!answers.length) return { said: 'None of the shops answered. Check your connection, then try again.', html: '<p class="help"><button type="button" class="link" data-again>Try again</button></p>' };
+  const picks = livePicks();
+  const [least, most] = pricesFor(wanted, shopping());
+  const yours = !wanted.least && !wanted.most && (least || most);
+  const ranges = cleanPrices(shopping().prices);
+  const each = !wanted.kind && !wanted.least && !wanted.most && answers.flat().some((it) => ranges[it.kind]);
+  const kept = yours ? `Only ${priceWords([least, most])}, your price range for this.` : each ? 'Each piece is within your price range for its kind.' : '';
+  const range = kept ? `<p class="help">${esc(kept)} <button type="button" class="link" data-prices>Change price ranges</button></p>` : '';
+  const count = hiddenIn(answers, wanted, shopping()).length;
+  const hidden = count ? `<p class="help">${plural(count, 'piece')} ${count === 1 ? 'is' : 'are'} hidden. <button type="button" class="link" data-unhide>Show again</button></p>` : '';
+  if (!picks.length) return { said: `${plural(answers.length, 'shop')} searched, and nothing fits.`, html: `${range}${hidden}` || '<p class="help">Try fewer words or another price.</p>' };
+  const both = ['mens', 'womens'].every((fit) => picks.some((it) => it.fit === fit));
+  const fit = both ? `<p class="help">Men's and women's are both here. <button type="button" class="link" data-shops>Choose one</button></p>` : '';
+  const more = picks.length > showing ? '<button type="button" class="secondary more" data-more>Show more</button>' : '';
+  return {
+    said: `${plural(picks.length, 'piece')} from ${plural(new Set(picks.map((it) => it.shop)).size, 'shop')}. Check your size on the shop's page.`,
+    html: `${range}${fit}<ul>${picks.slice(0, showing).map(idea).join('')}</ul>${more}${hidden}`,
+  };
+}
+
+// Draws only the shops' answer, so that your place on the rest of the page is kept.
+function drawLive() {
+  if (!$('#found-live')) return;
+  const { said, html } = inShops();
+  $('#found-status').textContent = said;
+  $('#found-live').innerHTML = html;
+}
+
+// Asks the shops for what is wanted. An answer that comes after a newer search is dropped.
+async function look() {
+  const search = ++searches;
+  live = null;
+  showing = AT_ONCE;
+  lastAsked = askedOf(wanted, shopping(), usual());
+  renderBuy();
+  const answer = await searchLive(wanted, shopping(), usual(), todayISO());
+  if (search !== searches || !wanted) return;
+  live = answer;
+  drawLive();
+}
+
+// After a change to your prices or shops: asks again only when that changes what the shops are asked.
+function lookAgain() {
+  if (wanted && askedOf(wanted, shopping(), usual()) !== lastAsked) look();
+}
 
 function found() {
   if (!wanted) return '';
@@ -128,15 +188,19 @@ function found() {
   const picks = findPicks(ideasToShow(shopping(), state.inventory), wanted);
   const outside = outOfRange({ ...shopping(), ideas: findPicks(ideas, wanted) }, state.inventory);
   const { offers, shops, range } = searchLinks(wanted, shopping(), usual());
+  const { said, html } = inShops();
   const ranges = outside ? `<p class="help">${plural(outside, 'pick')} that ${outside === 1 ? 'fits is' : 'fit are'} outside your price ranges. <button type="button" class="link" data-prices>Change price ranges</button></p>` : '';
   return `<section class="buy-group ideas buy-found" aria-labelledby="found-title">
     <div class="ideas-head"><h2 id="found-title" tabindex="-1">${esc(sentence(wanted.text))}</h2><button type="button" class="secondary" data-clear>Clear</button></div>
     ${beside(wanted)}
-    <h3>Search the shops</h3>
-    <div class="found-links">${[...offers, ...shops].map(link).join('')}</div>
-    ${range ? `<p class="help">UK offers looks for ${esc(range)}, your price range for this.</p>` : ''}
-    <h3>From Something different</h3>
-    ${picks.length ? `<ul>${picks.map(idea).join('')}</ul>` : '<p class="help">None of the pieces Claude has found fit this.</p>'}${ranges}
+    <h3>In the shops now</h3>
+    <p class="help" id="found-status" role="status">${esc(said)}</p>
+    <div id="found-live">${html}</div>
+    ${picks.length || ranges ? `<h3>From Something different</h3>${picks.length ? `<ul>${picks.map(idea).join('')}</ul>` : ''}${ranges}` : ''}
+    <details class="other-shops"><summary>Search other shops on their own sites</summary>
+      <p class="help">These cannot be searched from here, so each opens in a new tab.${range ? ` UK offers looks for ${esc(range)}, your price range for this.` : ''}</p>
+      <div class="found-links">${[...offers, ...shops].map(link).join('')}</div>
+    </details>
   </section>`;
 }
 
@@ -269,8 +333,9 @@ export function openPricesLink(link) {
   try {
     const { prices: before } = shopping();
     setShopping({ prices: { ...before, ...readPricesLink(link) } });
+    lookAgain();
     $('#buy-ideas')?.scrollIntoView({ block: 'start' });
-    toast('Price ranges saved.', () => setShopping({ prices: before }));
+    toast('Price ranges saved.', () => { setShopping({ prices: before }); lookAgain(); });
     return '';
   } catch (err) {
     return err.message;
@@ -333,6 +398,7 @@ export function initBuy() {
   $('#open-shops').addEventListener('click', () => openShops());
   $('#shops-close').addEventListener('click', finish);
   $('#shops-cancel').addEventListener('click', () => $('#shops-dialog').close());
+  $('#shops-dialog').addEventListener('close', lookAgain);
   $('#size-list').addEventListener('input', () => { if (!unsaved) setShopping({ sizes: typedSizes() }); });
   // Enter would otherwise press Add shop.
   $('#size-list').addEventListener('keydown', (e) => {
@@ -359,8 +425,9 @@ export function initBuy() {
   $('#buy-search').addEventListener('submit', (e) => {
     e.preventDefault();
     wanted = readSearch($('#buy-words').value);
-    renderBuy();
-    if (wanted) $('#found-title').focus();
+    if (wanted) look();
+    else renderBuy();
+    $('#found-title')?.focus();
   });
   // The cross in the box, or deleting the words, puts the results away.
   $('#buy-words').addEventListener('input', (e) => {
@@ -394,7 +461,7 @@ export function initBuy() {
       toast('Hidden from this list.', () => setShopping({ skip: before }));
       $('#buy-title').focus({ preventScroll: true });
     } else if (bought) {
-      const it = shopping().ideas.find((x) => x.url === bought);
+      const it = [...shopping().ideas, ...(wanted && live ? livePicks() : [])].find((x) => x.url === bought);
       if (it) draftItem(readClothes(it).item || { name: it.name, category: 'top', tags: ['casual'], qty: 1 });
     } else if (e.target.closest('[data-refresh]')) {
       const { now } = ideasNow(ideasToShow(shopping(), state.inventory));
@@ -416,6 +483,20 @@ export function initBuy() {
       $('#buy-words').value = '';
       renderBuy();
       $('#buy-words').focus();
+    } else if (e.target.closest('[data-more]')) {
+      const next = showing;
+      showing += AT_ONCE;
+      drawLive();
+      $$('#found-live .idea h4 a')[next]?.focus({ preventScroll: true });
+    } else if (e.target.closest('[data-unhide]')) {
+      const hidden = hiddenIn(live.answers, wanted, shopping());
+      setShopping({ passed: shopping().passed.filter((url) => !hidden.includes(url)) });
+      $('#found-title').focus({ preventScroll: true });
+    } else if (e.target.closest('[data-again]')) {
+      look();
+      $('#found-title').focus({ preventScroll: true });
+    } else if (e.target.closest('[data-shops]')) {
+      openShops();
     } else if (e.target.closest('[data-prices]')) {
       openPrices();
     } else if (e.target.closest('[data-sizes]')) {

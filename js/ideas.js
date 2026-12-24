@@ -30,7 +30,8 @@ function plain(address) {
   return url.length <= LONGEST ? url : '';
 }
 
-function clean(raw) {
+// A pick with only the fields and values this app knows, or null when it lacks something it needs.
+export function cleanPick(raw) {
   const url = plain(raw?.url);
   const site = siteOf(url);
   const name = line(raw?.name, 80);
@@ -65,7 +66,7 @@ export function readIdeasLink(text) {
     raw = JSON.parse(decodeURIComponent(String(text).match(/#ideas=([^\s)\]>"']+)/)[1]));
   } catch { /* handled below */ }
   if (!Array.isArray(raw)) throw new Error('That is not a complete link to new picks. Open the whole link from Claude and try again.');
-  const ideas = raw.slice(0, MOST).map(clean).filter(Boolean);
+  const ideas = raw.slice(0, MOST).map(cleanPick).filter(Boolean);
   if (!ideas.length) throw new Error('There are no picks in that link.');
   return ideas;
 }

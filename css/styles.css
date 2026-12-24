@@ -291,6 +291,13 @@ p.empty { padding-top: 12px; }
 .buy-search .secondary { min-height: 50px; padding-inline: 24px; background: color-mix(in srgb, var(--tint) 78%, var(--accent)); }
 .buy-search .secondary:hover { background: color-mix(in srgb, var(--tint) 62%, var(--accent)); }
 .found-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#found-live > ul { margin-top: 18px; }
+#found-live .more { display: block; margin: 32px auto 0; }
+.waiting .idea-photo { aspect-ratio: 4 / 5; margin: 0; background: var(--tint); }
+.other-shops { margin-top: 26px; }
+.other-shops summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-deep); font-size: 14.5px; font-weight: 550; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; cursor: pointer; list-style: none; }
+.other-shops summary::-webkit-details-marker { display: none; }
+.ideas .other-shops .help { margin-top: 0; }
 .buy-found { padding-bottom: 34px; border-bottom: 1px solid var(--rule-strong); }
 .buy-found h2 { overflow-wrap: anywhere; }
 .buy-found > .beside { font-size: 14.5px; color: var(--muted); }
@@ -329,7 +336,7 @@ p.empty { padding-top: 12px; }
 .ideas h2 { scroll-margin-top: 14px; }
 .ideas .help { margin-top: 8px; max-width: 70ch; }
 .ideas h3 { margin-top: 22px; color: var(--muted); font-size: 15px; font-weight: 550; letter-spacing: 0; }
-.buy-group.ideas > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 36px 28px; border-radius: 0; background: none; box-shadow: none; }
+.buy-group.ideas > ul, #found-live > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 36px 28px; border-radius: 0; background: none; box-shadow: none; }
 .idea { display: flex; flex-direction: column; font-size: 14.5px; }
 .idea-photo { overflow: hidden; margin-bottom: 14px; border-radius: 18px; background: #eceef0; }
 .idea-photo img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }

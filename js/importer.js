@@ -147,10 +147,13 @@ function within(vocab, text) {
   return best;
 }
 
+// Things that come in pairs, which shops often name in the singular: "slim fit chino".
+const paired = (text) => norm(text).replace(/\b(chino|trouser|jean|trainer|sneaker|boot|loafer|brogue|sandal|shoe)\b/g, '$1s');
+
 // The kind and colour that typed words describe, and the words that say so. "Coats" is read as "coat".
 // With no kind, the wider type is read instead, such as "tops" or "knitwear".
 export function describedIn(text) {
-  const kind = within(VOCAB.kind, text) || within(VOCAB.kind, norm(text).replace(/s\b/g, ''));
+  const kind = within(VOCAB.kind, text) || within(VOCAB.kind, norm(text).replace(/s\b/g, '')) || within(VOCAB.kind, paired(text));
   const type = kind ? null : within(VOCAB.category, text) || within(VOCAB.hint, text);
   const colour = within(VOCAB.colour, text);
   return { kind: kind?.id || '', category: kind ? KIND_CATEGORY[kind.id] : type?.id || '', kindWord: (kind || type)?.word || '', colour: colour?.id || '', colourWord: colour?.word || '' };
