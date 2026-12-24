@@ -34,9 +34,9 @@ test('prices: a link brings back the ranges put into it, and nothing else in it 
   for (const bad of ['', '#prices=', '#prices=%7B', '#prices=null', '#prices=%7B%7D']) assert(/complete price/.test(throws(() => readPricesLink(bad))), bad);
 });
 
-test('prices: tops, layers and coats each have their own range', () => {
-  equal(['tshirt', 'longsleeve', 'polo', 'shirt', 'jumper', 'cardigan', 'overshirt', 'fleecetop', 'lightjacket', 'blazer', 'coat'].filter((id) => !PRICED.some((k) => k.id === id)), []);
-  assert(!PRICED.some((k) => k.id === 'hat' || k.id === 'jeans'));
+test('prices: tops, layers, coats and trousers each have their own range', () => {
+  equal(['tshirt', 'longsleeve', 'polo', 'shirt', 'jumper', 'cardigan', 'overshirt', 'fleecetop', 'lightjacket', 'blazer', 'coat', 'trousers', 'jeans', 'shorts'].filter((id) => !PRICED.some((k) => k.id === id)), []);
+  assert(!PRICED.some((k) => k.id === 'hat' || k.id === 'boots'));
 });
 
 test('ideas: picks outside your price ranges are hidden and counted, but not ones you refused', () => {

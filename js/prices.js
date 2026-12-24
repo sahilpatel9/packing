@@ -8,7 +8,7 @@ import { packed } from './receipts.js';
 const MARK = '#prices=';
 const HIGHEST = 9999;
 
-export const PRICED = ['top', 'midlayer', 'outerwear'].flatMap((category) => KINDS[category]);
+export const PRICED = ['top', 'midlayer', 'outerwear', 'bottom'].flatMap((category) => KINDS[category]);
 
 const pounds = (text) => {
   const n = Math.round(Number(String(text ?? '').replace(/[£,\s]/g, '')));

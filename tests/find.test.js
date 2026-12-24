@@ -118,3 +118,8 @@ test('shops: a typed price of any sort replaces your range', () => {
   const shopping = { ...DEFAULT_SHOPPING, prices: { shirt: [30, 90] } };
   equal(['shirt', 'shirt £50', 'shirt over £50'].map((t) => searchLinks(readSearch(t), shopping).range), ['£30 to £90', '', '']);
 });
+
+test('shops: a search for chinos uses your range for trousers, unless a price is typed', () => {
+  const shopping = { ...DEFAULT_SHOPPING, prices: { trousers: [30, 70], jeans: [40, 90] } };
+  equal(['chinos', 'navy trousers', 'black jeans', 'chinos under £60'].map((t) => searchLinks(readSearch(t), shopping).range), ['£30 to £70', '£30 to £70', '£40 to £90', '']);
+});
