@@ -14,6 +14,7 @@ import './shopping.test.js';
 import './nextbuy.test.js';
 import './shops.test.js';
 import './update.test.js';
+import './receipts.test.js';
 
 const failed = results.filter((r) => !r.ok);
 const out = typeof print === 'function' ? print : console.log;

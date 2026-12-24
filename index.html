@@ -229,6 +229,17 @@ if ('serviceWorker' in navigator) {
 
 <dialog id="files-dialog" class="sheet" aria-labelledby="files-title">
   <h2 id="files-title" tabindex="-1">Import and backup</h2>
+  <section aria-labelledby="paste-title">
+    <h3 id="paste-title">Add from email receipts</h3>
+    <p class="help" id="paste-help">Ask Claude to read your clothes receipts, then paste the link it gives you. You check every piece before it is added.</p>
+    <form id="paste-form" novalidate>
+      <div class="with-button">
+        <input id="paste-link" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" aria-label="Link from Claude" aria-describedby="paste-help">
+        <button type="submit" class="secondary">Review</button>
+      </div>
+      <p class="error" id="paste-error" role="alert" hidden></p>
+    </form>
+  </section>
   <section aria-labelledby="import-title">
     <h3 id="import-title">Add many at once</h3>
     <p class="help">List your clothes in a Markdown file, as a table or as headings with bullets, and add the whole file in one go. Clothes you already have here are left alone.</p>
@@ -249,6 +260,25 @@ if ('serviceWorker' in navigator) {
     <input type="file" id="backup-file" accept="application/json,.json" hidden>
   </section>
   <button type="button" class="secondary" id="files-close">Close</button>
+</dialog>
+
+<dialog id="receipts-dialog" class="sheet" aria-labelledby="receipts-title">
+  <form id="receipts-form" novalidate>
+    <div>
+      <h2 id="receipts-title" tabindex="-1">Bought recently</h2>
+      <p class="help">Untick anything you sent back or bought for someone else.</p>
+    </div>
+    <div class="elsewhere" id="receipts-elsewhere" hidden>
+      <p>There are no clothes saved here yet. If you keep your list in the Packing app, copy this link and paste it there, under Import and backup.</p>
+      <button type="button" class="link" id="receipts-copy">Copy link</button>
+    </div>
+    <div class="receipts" id="receipts-list"></div>
+    <p class="help" id="receipts-skipped" hidden></p>
+    <div class="sheet-actions">
+      <button type="submit" class="primary" id="receipts-add">Add</button>
+      <button type="button" class="secondary" id="receipts-cancel">Cancel</button>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="shops-dialog" class="sheet" aria-labelledby="shops-title">

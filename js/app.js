@@ -1,24 +1,30 @@
 // Entry point: wires the screens together.
 
-import { state, subscribe, setUnit, setTheme } from './state.js';
+import { state, subscribe, followOtherTabs, setUnit, setTheme } from './state.js';
 import { watchForUpdate } from './update.js';
 import { reopenAfterReload } from './store.js';
-import { $, $$ } from './ui/dom.js';
+import { $, $$, toast } from './ui/dom.js';
 import { initTripForm, renderForm, renderTrips } from './ui/trip.js';
 import { initResults, renderResults } from './ui/results.js';
 import { initInventory, renderInventory } from './ui/inventory.js';
 import { initBuy, renderBuy } from './ui/buy.js';
+import { initReceipts, isReceiptLink, openReceipts } from './ui/receipts.js';
 
 const VIEWS = ['plan', 'clothes', 'buy', 'trips'];
 
 function showView() {
-  const name = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'plan';
+  const link = isReceiptLink(location.hash) ? location.href : '';
+  const name = link ? 'clothes' : VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'plan';
   for (const v of VIEWS) $(`#view-${v}`).hidden = v !== name;
   for (const a of $$('[data-nav]')) {
     if (a.dataset.nav === name) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
   renderBuy();
+  const problem = link && openReceipts(link);
+  if (!problem) return;
+  history.replaceState(null, '', '#clothes');
+  toast(problem);
 }
 
 function renderUnits() {
@@ -44,14 +50,17 @@ function renderAll() {
 }
 
 for (const b of $$('[data-unit]')) b.addEventListener('click', () => setUnit(b.dataset.unit));
-for (const b of $$('[data-theme-set]')) b.addEventListener('click', () => setTheme(b.dataset.themeSet));window.addEventListener('hashchange', showView);
+for (const b of $$('[data-theme-set]')) b.addEventListener('click', () => setTheme(b.dataset.themeSet));
 document.addEventListener('packed-changed', renderTrips);
 
 initTripForm();
 initResults();
 initInventory();
 initBuy();
+initReceipts();
+window.addEventListener('hashchange', showView); // after the screens, which close their dialogs on the same event
 subscribe(renderAll);
+followOtherTabs();
 renderAll();
 showView();
 

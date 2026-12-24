@@ -1,7 +1,7 @@
 // The "My clothes" screen: what you own, search and filters, bulk import, backup and restore.
 
 import { CATEGORIES, WARMTHS, TAGS, COLOURS, MATERIALS, KINDS, kindsFor, findKind } from '../catalog.js';
-import { state, setInventory, setTrips } from '../state.js';
+import { state, setInventory, setFromReceipts, setTrips } from '../state.js';
 import { uid, exportData, parseBackup } from '../store.js';
 import { parseClothesMarkdown, clothesTemplate } from '../importer.js';
 import { $, $$, esc, plural, toast } from './dom.js';
@@ -155,11 +155,11 @@ export function initInventory() {
     e.target.value = '';
     if (!file) return;
     try {
-      const { inventory, trips } = parseBackup(await file.text());
-      const before = { inventory: state.inventory, trips: state.trips };
-      setInventory(inventory);
+      const { inventory, trips, receipts } = parseBackup(await file.text());
+      const before = { inventory: state.inventory, trips: state.trips, receipts: state.prefs.receipts || [] };
+      setFromReceipts(inventory, receipts);
       if (trips) setTrips(trips);
-      toast(`Restored ${plural(inventory.length, 'item')} from the backup.`, () => { setInventory(before.inventory); setTrips(before.trips); });
+      toast(`Restored ${plural(inventory.length, 'item')} from the backup.`, () => { setFromReceipts(before.inventory, before.receipts); setTrips(before.trips); });
     } catch (err) {
       toast(err.message);
     }
@@ -310,12 +310,12 @@ function matches(it) {
   return words.every((w) => hay.includes(w));
 }
 
-const colourOf = (it) => COLOURS.find((c) => c.id === it.colour);
-const swatch = (colour) => `<i class="fold${colour ? '' : ' none'}"${colour ? ` style="background:${colour.hex}"` : ''}></i>`;
+export const colourOf = (it) => COLOURS.find((c) => c.id === it.colour);
+export const swatch = (colour) => `<i class="fold${colour ? '' : ' none'}"${colour ? ` style="background:${colour.hex}"` : ''}></i>`;
 
 const SPLIT_FROM = 13; // a type with fewer items than this reads better as one run than under several headings
 
-function details(it, kind) {
+export function details(it, kind) {
   // Short forms keep the line scannable: "Wool or merino" reads as "wool" here.
   const short = (s) => (s || '').split(/,| or /)[0];
   const made = [colourOf(it)?.label, short(label(MATERIALS, it.material))].filter(Boolean).join(' ');

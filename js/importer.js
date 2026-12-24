@@ -186,7 +186,7 @@ function parseQty(text) {
 }
 
 // Turns loosely filled fields into a complete item, or returns a reason it cannot.
-function finish(raw, headingCategory) {
+export function readClothes(raw, headingCategory) {
   const name = String(raw.name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   if (!name) return { reason: 'no name' };
 
@@ -262,7 +262,7 @@ export function parseClothesMarkdown(text) {
   String(text).split(/\r?\n/).forEach((line, i) => {
     const t = line.trim();
     const add = (raw, shown, under = heading) => {
-      const { item, reason } = finish(raw, under);
+      const { item, reason } = readClothes(raw, under);
       if (item) items.push(item);
       else skipped.push({ line: i + 1, text: shown.slice(0, 80), reason });
     };

@@ -51,6 +51,11 @@ export function exportData() {
   return { app: 'packing', version: 1, exportedAt: new Date().toISOString(), inventory: loadInventory(), trips: loadTrips(), prefs: loadPrefs() };
 }
 
+// Calls `fn` when Packing saves something in another tab.
+export const onOtherTab = (fn) => window.addEventListener('storage', (e) => {
+  if (e.key === null || Object.values(KEYS).includes(e.key)) fn();
+});
+
 // Returns the cleaned inventory from a backup file, or throws with a plain reason.
 export function parseBackup(text) {
   let data;
@@ -73,5 +78,7 @@ export function parseBackup(text) {
       tags: Array.isArray(it.tags) ? it.tags.filter((t) => typeof t === 'string') : [],
       qty: Math.max(1, Math.min(99, Math.floor(Number(it.qty) || 1))),
     }));
-  return { inventory, trips: Array.isArray(data.trips) ? data.trips : null };
+  // Which receipts these clothes came from; none in a backup made before receipts could be added.
+  const receipts = Array.isArray(data.prefs?.receipts) ? data.prefs.receipts.filter((r) => typeof r === 'string') : [];
+  return { inventory, trips: Array.isArray(data.trips) ? data.trips : null, receipts };
 }

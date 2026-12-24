@@ -36,6 +36,25 @@ export function setInventory(items) {
   notify();
 }
 
+// Every tab holds the whole list and saves the whole list, so one left behind would undo what another
+// added. A receipts link opens a tab of its own, so this happens in everyday use.
+export function followOtherTabs() {
+  store.onOtherTab(() => {
+    state.prefs = store.loadPrefs();
+    state.inventory = store.loadInventory();
+    state.trips = store.loadTrips();
+    if (!currentTrip()) state.currentId = null;
+    notify();
+  });
+}
+
+// Clothes added from receipts, with the receipts remembered so opening a link twice adds nothing twice.
+export function setFromReceipts(items, receipts) {
+  state.prefs = { ...state.prefs, receipts };
+  store.savePrefs(state.prefs);
+  setInventory(items);
+}
+
 export function setTheme(theme) {
   state.prefs = { ...state.prefs, theme };
   store.savePrefs(state.prefs);
