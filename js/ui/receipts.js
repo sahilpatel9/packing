@@ -21,6 +21,7 @@ export const isReceiptLink = (hash) => hash.startsWith('#add=');
 function note({ item, status, match }) {
   if (status === 'another') return `You have ${match.qty}. This makes ${Math.min(99, match.qty + item.qty)}.`;
   if (status === 'similar') return `You have "${match.name}". Tick this if it is a different piece.`;
+  if (status === 'repeat') return `You added "${match.name}" from this order. Tick this if it is a different piece.`;
   return status === 'added' ? 'Already added from this receipt.' : '';
 }
 

@@ -108,15 +108,27 @@ function addedLately(item, added) {
   });
 }
 
+// The name of something already added from the same order, in the same type and colour. Claude reads an
+// order afresh each time and may word a piece differently, so this is probably the same one.
+function addedFromOrder(item, added) {
+  const order = (key) => key.split('|').slice(0, 4).join('|');
+  const key = receiptKey(item);
+  const earlier = key && added.find((other) => order(other) === order(key));
+  return earlier ? earlier.split('|').slice(4).join('|') : '';
+}
+
 // Says how each piece bought sits with what you own:
 //   another: you have this very piece, so its count goes up
 //   similar: you have something like it, which may be the same piece added by hand or from this order
 //   new:     nothing like it
+//   repeat:  something of the same type and colour was added from this order, so it is probably that
 //   added:   already added from this very receipt
 export function reviewReceipts(items, inventory, added = []) {
   return items.map((item) => {
     const same = inventory.find(samePiece(item));
     if (added.includes(receiptKey(item))) return { item, status: 'added', match: same || null };
+    const earlier = addedFromOrder(item, added);
+    if (earlier) return { item, status: 'repeat', match: inventory.find((it) => it.category === item.category && spelled(it) === earlier) || { name: earlier } };
     if (same) return { item, status: addedLately(item, added) ? 'similar' : 'another', match: same };
     const like = inventory.find(alike(item));
     return like ? { item, status: 'similar', match: like } : { item, status: 'new', match: null };

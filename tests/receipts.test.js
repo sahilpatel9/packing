@@ -128,6 +128,25 @@ test('receipts: the request says how far back to look and what to leave out', ()
   assert(request.includes('Leave out novelty bags and gift bags'), request);
 });
 
+test('receipts: a piece from an order already added, worded differently this time, starts unticked', () => {
+  // As it happened: the second reading dropped "flowknit" and the kind.
+  const again = bought('Grey performance half-zip', { category: 'midlayer', shop: 'Quince', date: '2026-11-29' });
+  const mine = owned('Grey Flowknit performance half-zip', { category: 'midlayer', kind: 'jumper' });
+  const key = 'quince|2026-11-29|midlayer|grey|grey flowknit performance half-zip';
+  equal(verdict(again, [mine], [key]), ['repeat', 'Grey Flowknit performance half-zip']);
+  equal(verdict(again, [], [key]), ['repeat', 'grey flowknit performance half-zip'], 'also when it has since been renamed or removed');
+  equal(verdict(again, [mine, owned('Grey performance half-zip', { category: 'midlayer' })], [key])[0], 'repeat', 'never added to the count of another piece');
+});
+
+test('receipts: another colour, type, shop or day is not taken for a repeat', () => {
+  const key = 'quince|2026-11-29|midlayer|grey|grey flowknit performance half-zip';
+  const half = { category: 'midlayer', shop: 'Quince', date: '2026-11-29' };
+  equal(verdict(bought('Navy performance half-zip', half), [], [key]), ['new', '']);
+  equal(verdict(bought('Grey polo', { ...half, category: 'top' }), [], [key]), ['new', '']);
+  equal(verdict(bought('Grey performance half-zip', { ...half, shop: 'Arket' }), [], [key]), ['new', '']);
+  equal(verdict(bought('Grey performance half-zip', { ...half, date: '2026-12-20' }), [], [key]), ['new', '']);
+});
+
 test('receipts: each check starts a week before the newest receipt already added', () => {
   const added = ['uniqlo|2026-11-03|top|blue|blue polo', 'arket|2026-12-20|top|white|t-shirt', 'gap|2026-12-01|top||polo'];
   equal(checkFrom(added, '2026-12-26'), '2026-12-13');
