@@ -129,6 +129,7 @@ test('receipts: pasting back the message meant for Claude is caught, not taken a
 test('receipts: the message says how far back to look, and fits in a link', () => {
   const message = receiptRequest('2026-12-17');
   assert(message.includes('17 December 2026'), message);
+  assert(message.includes('Leave out novelty bags and gift bags'), message);
   assert(encodeURIComponent(message).length < 8000, 'short enough to open Claude with');
 });
 
