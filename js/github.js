@@ -3,7 +3,6 @@
 
 const API = 'https://api.github.com';
 export const REPOSITORY = 'outfitter-data';
-const FILE = 'data.json';
 const PATIENCE = 30_000; // a phone put away in the middle can leave a request that never ends
 
 // The page for making a key, with everything filled in that a link can fill in.
@@ -55,8 +54,10 @@ export async function findOwner(key) {
   return login;
 }
 
-export function sharedCopy(key, owner) {
-  const file = `/repos/${owner}/${REPOSITORY}/contents/${FILE}`;
+export const sharedCopy = (key, owner) => sharedFile(key, owner, 'data.json', 'Update from Outfitter');
+
+export function sharedFile(key, owner, name, message = '') {
+  const file = `/repos/${owner}/${REPOSITORY}/contents/${name}`;
   return {
     async read() {
       const res = await ask(key, file, { allow: [404] });
@@ -71,7 +72,7 @@ export function sharedCopy(key, owner) {
       return { text: fromBase64(blob.content), version: sha };
     },
     async write(text, version) {
-      const body = { message: 'Update from Outfitter', content: toBase64(text), ...(version && { sha: version }) };
+      const body = { message, content: toBase64(text), ...(version && { sha: version }) };
       // 409 and 422 both mean the file has changed since it was read.
       const res = await ask(key, file, { method: 'PUT', body, allow: [409, 422] });
       return res.ok;

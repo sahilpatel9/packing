@@ -1,13 +1,16 @@
-// Clothes from email receipts: ask Claude for them, check what was bought, then add it to My clothes.
-// The review opens from a link, from Claude's answer to Check my email, or from either one pasted under
-// Import and backup. An installed app needs the last two: links open in the browser, which keeps a
-// clothes list of its own.
+// Clothes from email receipts: have Claude look for them, check what was bought, then add it to My
+// clothes. The review opens from a link, from the answer to Check my email, or from a link pasted under
+// Import and backup. An installed app needs the last: links open in the browser, which keeps a clothes
+// list of its own.
 
-import { readBought, receiptRequest, checkFrom, reviewReceipts, addReceipts } from '../receipts.js';
+import { readBought, checkFrom, reviewReceipts, addReceipts } from '../receipts.js';
+import { askForCheck, answerTo, REQUEST_FILE, ANSWER_FILE } from '../check.js';
+import { sharedFile } from '../github.js';
 import { state, setFromReceipts } from '../state.js';
-import { uid, saveChecking, forgetChecking, isChecking } from '../store.js';
+import { uid, saveChecking, loadChecking, forgetChecking, loadSync } from '../store.js';
 import { todayISO } from '../weather.js';
 import { colourOf, swatch, details } from './inventory.js';
+import { syncNow } from './sync.js';
 import { $, $$, esc, plural, fmtDate, toast } from './dom.js';
 
 let rows = [];
@@ -80,85 +83,123 @@ function clearAddress() {
 
 // ---- Check my email
 
-// Only Claude's Mac and Windows apps are known to open with the message written in. A phone may open
-// Claude with an empty box, so there the message is copied as well.
-const onPhone = /iPhone|iPad|Android/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
-const request = () => receiptRequest(checkFrom(state.prefs.receipts || [], todayISO()));
-const claudeLink = () => `${onPhone ? 'https://claude.ai/new' : 'claude://claude.ai/new'}?q=${encodeURIComponent(request())}`;
+const LOOK_AGAIN = 5000;
+const PATIENCE = 15 * 60_000; // Claude usually needs about a minute
+const TYPING = 4000;
+let typedAt = 0;
+let looking; // the timer for the next look
+let asking = false;
+let reviewing = false; // the review on screen came from this check
 
-async function copyRequest() {
+function showCheck(text = '', { working = false, setUp = false } = {}) {
+  const link = $('#check-email');
+  link.setAttribute('aria-disabled', String(working));
+  link.textContent = working ? 'Checking my email…' : 'Check my email';
+  $('#email-status').textContent = text;
+  $('#email-set-up').hidden = !setUp;
+}
+const showWorking = () => showCheck('Claude is reading your receipts. This usually takes about a minute, and you can carry on or close the app.', { working: true });
+
+function endCheck(text) {
+  clearTimeout(looking);
+  forgetChecking();
+  showCheck(text);
+}
+
+async function startCheck() {
+  if (asking || loadChecking()) return;
+  const sync = loadSync();
+  if (!sync?.joined) return showCheck('Connect this device to your private space on GitHub first. That is how the app reaches Claude.', { setUp: true });
+  asking = true;
+  showWorking();
+  const check = { id: uid(), at: Date.now() };
   try {
-    await navigator.clipboard.writeText(request());
-    return true;
-  } catch {
-    return false;
+    const remote = sharedFile(sync.key, sync.owner, REQUEST_FILE, 'Check my email');
+    await askForCheck(remote, { ...check, from: checkFrom(state.prefs.receipts || [], todayISO()) });
+    if (!saveChecking(check)) throw new Error('There is no room left to save on this device, so the check cannot be followed.');
+    lookLater();
+  } catch (err) {
+    showCheck(err.kind === 'offline' ? 'GitHub could not be reached, so the check did not start. Try again when you are online.' : err.message);
+  } finally {
+    asking = false;
   }
 }
 
-// Shows the panel, ready for the answer. Nothing is copied here: the answer may be what was copied last.
-function openEmailCheck() {
-  $('#email-error').hidden = true;
-  $('#email-answer').value = '';
-  $('#email-by-hand').hidden = true;
-  $('#email-dialog').showModal();
-  $('#email-title').focus();
+function lookLater() {
+  clearTimeout(looking);
+  looking = setTimeout(look, LOOK_AGAIN);
 }
 
-// Brings the panel back if the app was closed while you were in Claude.
+const occupied = () => Boolean($('dialog[open]')) || document.hidden || Date.now() - typedAt < TYPING;
+// Finished, or started afresh, while this look was waiting for an answer.
+const replaced = (check) => {
+  if (reviewing || asking) return true;
+  if (loadChecking()?.id === check.id) return false;
+  look();
+  return true;
+};
+
+async function look() {
+  clearTimeout(looking);
+  const check = loadChecking();
+  const sync = loadSync();
+  if (reviewing || asking) return;
+  if (!check) {
+    if ($('#check-email').getAttribute('aria-disabled') === 'true') showCheck(); // finished in another tab
+    return;
+  }
+  if (!sync?.joined) return endCheck('The check stopped, because syncing was turned off on this device.');
+  let answer = null;
+  try {
+    answer = answerTo(check.id, (await sharedFile(sync.key, sync.owner, ANSWER_FILE).read()).text);
+  } catch (err) {
+    // The answer may be there already, so a lost connection never counts as Claude not answering.
+    if (err.kind !== 'offline') return endCheck(err.message);
+    return lookLater();
+  }
+  if (replaced(check)) return;
+  if (!answer) {
+    if (Date.now() - check.at > PATIENCE) return endCheck('Claude has not answered. Try again in a while.');
+    return lookLater();
+  }
+  if (answer.problem) return endCheck(answer.problem);
+  if (!answer.clothes) return endCheck('No new clothes in your email.');
+  // Never on top of something you are in the middle of, and only in the tab on screen: a second review
+  // of the same answer would not know what the first one added.
+  if (occupied()) return lookLater();
+  // What another device has added comes in first, or the review would offer it again as new.
+  await syncNow();
+  if (replaced(check)) return;
+  if (occupied()) return lookLater();
+  const problem = openReceipts(answer.clothes);
+  if (problem) return endCheck(problem);
+  reviewing = true;
+  showCheck();
+}
+
+// The answer is kept until the review is closed, so a reload in the middle brings it back.
+function endReview() {
+  clearAddress();
+  if (!reviewing) return;
+  reviewing = false;
+  endCheck('');
+}
+
+// Carries on with a check that was under way when the app was closed.
 export function resumeEmailCheck() {
-  if (isChecking(Date.now()) && !$('dialog[open]')) openEmailCheck();
+  if (!loadChecking()) return;
+  showWorking();
+  look();
 }
 
 function initEmailCheck() {
-  const dialog = $('#email-dialog');
-  const field = $('#email-answer');
-  const say = (problem) => {
-    $('#email-error').hidden = !problem;
-    $('#email-error').textContent = problem;
-  };
-  const review = (answer) => {
-    const problem = openReceipts(answer);
-    say(problem);
-    if (!problem) dialog.close();
-  };
-  // Some browsers do not let a button read what was copied. Pasting into a box always works.
-  const showField = () => {
-    $('#email-by-hand').hidden = false;
-    field.focus();
-  };
-
-  const link = $('#check-email');
-  link.href = claudeLink();
-  if (onPhone) link.target = '_blank';
-  $('#email-send').textContent = onPhone ? 'Send the message in Claude. If the box is empty, paste first: the message is already copied.' : 'Send the message that is waiting in Claude.';
-  // The link itself opens Claude. This leaves the next step ready for when you come back.
-  link.addEventListener('click', () => {
-    link.href = claudeLink();
-    if (onPhone) copyRequest();
-    saveChecking(Date.now());
-    openEmailCheck();
+  $('#check-email').addEventListener('click', startCheck);
+  $('#email-set-up').addEventListener('click', () => {
+    $('#files-dialog').showModal();
+    $('#sync-title').scrollIntoView({ block: 'start' });
   });
-  dialog.addEventListener('close', () => { if (!dialog.open) forgetChecking(); });
-
-  $('#email-paste').addEventListener('click', async () => {
-    // Some phone keyboards put in what was copied as if it were typed, which is not a paste.
-    if (field.value.trim()) return review(field.value);
-    let answer;
-    try {
-      answer = await navigator.clipboard.readText();
-    } catch {
-      return showField();
-    }
-    if (dialog.open) review(answer);
-  });
-  field.addEventListener('paste', (e) => {
-    e.preventDefault();
-    review(e.clipboardData.getData('text'));
-  });
-  $('#email-copy').addEventListener('click', async () => {
-    toast(await copyRequest() ? 'Copied. Paste it into a new chat in Claude.' : 'Copying is blocked in this browser.');
-  });
-  $('#email-close').addEventListener('click', () => dialog.close());
+  document.addEventListener('input', () => { typedAt = Date.now(); }, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
 }
 
 export function initReceipts() {
@@ -166,8 +207,8 @@ export function initReceipts() {
   const dialog = $('#receipts-dialog');
   // The close event can come late, by when the same link may have been opened again, so the
   // buttons clear the address themselves. The event is for the Escape key.
-  const close = () => { dialog.close(); clearAddress(); };
-  dialog.addEventListener('close', () => { if (!dialog.open) clearAddress(); });
+  const close = () => { dialog.close(); endReview(); };
+  dialog.addEventListener('close', () => { if (!dialog.open) endReview(); });
   $('#receipts-list').addEventListener('change', renderButton);
   $('#receipts-form').addEventListener('submit', (e) => {
     e.preventDefault();

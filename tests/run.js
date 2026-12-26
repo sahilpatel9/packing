@@ -20,6 +20,7 @@ import './live.test.js';
 import './ideas.test.js';
 import './update.test.js';
 import './receipts.test.js';
+import './check.test.js';
 import './sync.test.js';
 
 const failed = results.filter((r) => !r.ok);

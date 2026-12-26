@@ -122,15 +122,10 @@ test('receipts: an answer that is not a list, or was cut short, says what to cop
   assert(thrown(() => readBought(`${APP}#add=%7B%7D`)).includes('Copy the whole link'), 'a broken link is still called a link');
 });
 
-test('receipts: pasting back the message meant for Claude is caught, not taken as clothes', () => {
-  assert(thrown(() => readBought(receiptRequest('2026-12-17'))).includes('message for Claude'));
-});
-
-test('receipts: the message says how far back to look, and fits in a link', () => {
-  const message = receiptRequest('2026-12-17');
-  assert(message.includes('17 December 2026'), message);
-  assert(message.includes('Leave out novelty bags and gift bags'), message);
-  assert(encodeURIComponent(message).length < 8000, 'short enough to open Claude with');
+test('receipts: the request says how far back to look and what to leave out', () => {
+  const request = receiptRequest('2026-12-17');
+  assert(request.includes('17 December 2026'), request);
+  assert(request.includes('Leave out novelty bags and gift bags'), request);
 });
 
 test('receipts: each check starts a week before the newest receipt already added', () => {

@@ -138,11 +138,11 @@ if ('serviceWorker' in navigator) {
       <h1>My clothes <span id="clothes-count"></span></h1>
       <div class="tools">
         <button type="button" class="primary" data-open="add">Add clothes</button>
-        <a class="quiet" id="check-email" aria-haspopup="dialog" aria-describedby="check-email-does">Check my email</a>
-        <span id="check-email-does" hidden>Opens Claude to read your clothes receipts</span>
+        <button type="button" class="quiet" id="check-email">Check my email</button>
         <button type="button" class="quiet" data-open="files">Import and backup</button>
       </div>
     </div>
+    <div class="email-status"><p id="email-status" role="status"></p><button type="button" class="link" id="email-set-up" hidden>Set up syncing</button></div>
     <div class="shelf" id="shelf" role="group" aria-label="Show one type of clothing" hidden></div>
     <div class="filters" id="clothes-filters" role="search" aria-label="Find clothes" hidden>
       <input type="search" id="filter-text" placeholder="Search my clothes" aria-label="Search my clothes" autocomplete="off">
@@ -300,25 +300,6 @@ if ('serviceWorker' in navigator) {
     <input type="file" id="backup-file" accept="application/json,.json" hidden>
   </section>
   <button type="button" class="secondary" id="files-close">Close</button>
-</dialog>
-
-<dialog id="email-dialog" class="sheet" aria-labelledby="email-title">
-  <h2 id="email-title" tabindex="-1">Check my email</h2>
-  <ol class="steps">
-    <li id="email-send"></li>
-    <li>When Claude has finished, copy its answer.</li>
-    <li>Come back here and paste it. You check every piece before it is added.</li>
-  </ol>
-  <div class="field" id="email-by-hand" hidden>
-    <label for="email-answer">Your browser needs you to paste it here</label>
-    <textarea id="email-answer" rows="3" autocapitalize="none" autocomplete="off" spellcheck="false"></textarea>
-  </div>
-  <p class="error" id="email-error" role="alert" hidden></p>
-  <div class="sheet-actions">
-    <button type="button" class="primary" id="email-paste">Paste Claude's answer</button>
-    <button type="button" class="secondary" id="email-close">Close</button>
-  </div>
-  <p class="help">Claude needs Gmail switched on under its connectors. If Claude did not open, <button type="button" class="link" id="email-copy">copy the message</button> and paste it into a new chat.</p>
 </dialog>
 
 <dialog id="receipts-dialog" class="sheet" aria-labelledby="receipts-title">

@@ -38,9 +38,8 @@ const FULL = 'There is no room left to save on this device, so syncing has stopp
 
 // Bringing in changes redraws the screens, and Undo puts back the whole list as it was before, so
 // neither may happen while a form is open, something is being typed, or Undo is on offer. Import and
-// backup is where Sync now is, and has nothing in it to disturb. Nor has Check my email, which is open
-// while you are away in Claude.
-const busy = () => Boolean($('dialog[open]:not(#files-dialog, #email-dialog)') || $('#toast:not([hidden]) button')) || Date.now() - typedAt < TYPING;
+// backup is where Sync now is, and has nothing in it to disturb.
+const busy = () => Boolean($('dialog[open]:not(#files-dialog)') || $('#toast:not([hidden]) button')) || Date.now() - typedAt < TYPING;
 
 // Two tabs share one store, so only one of them may sync at a time.
 const alone = (fn) => (navigator.locks ? navigator.locks.request('outfitter-sync', fn) : fn());
@@ -68,6 +67,9 @@ function run() {
   });
   return running;
 }
+
+// Settles when this device has the latest, or could not get it. Never fails.
+export const syncNow = () => run();
 
 async function once() {
   const sync = store.loadSync();
