@@ -1,6 +1,6 @@
 import { test, assert, equal } from './harness.js';
 import { parseBackup } from '../js/store.js';
-import { receiptLink, readReceiptLink, reviewReceipts, addReceipts } from '../js/receipts.js';
+import { receiptLink, readReceiptLink, readBought, receiptRequest, checkFrom, reviewReceipts, addReceipts } from '../js/receipts.js';
 
 const APP = 'https://example.test/packing/';
 const thrown = (fn) => { try { fn(); } catch (err) { return err.message; } return ''; };
@@ -103,4 +103,49 @@ test('receipts: a backup carries the receipts already added, and an older one ha
   equal(parseBackup(file({ receipts: ['uniqlo|2026-11-03|top|blue|blue polo', 7] })).receipts, ['uniqlo|2026-11-03|top|blue|blue polo']);
   equal(parseBackup(file({ unit: 'C' })).receipts, []);
   equal(parseBackup(JSON.stringify({ inventory: [] })).receipts, []);
+});
+
+// ---- Asking Claude from inside the app, and pasting its answer back
+const ANSWER = '[{"name":"Navy merino jumper","category":"midlayer","kind":"jumper","colour":"navy","material":"wool","qty":2,"shop":"Uniqlo","date":"2026-11-03"}]';
+
+test('receipts: a list copied from Claude reads the same as a link, whatever is around it', () => {
+  const expected = { items: [{ name: 'Navy merino jumper', category: 'midlayer', kind: 'jumper', colour: 'navy', material: 'wool', warmth: 'warm', tags: ['casual'], qty: 2, shop: 'Uniqlo', date: '2026-11-03' }], skipped: [] };
+  equal(readBought(ANSWER), expected);
+  equal(readBought(`Found [1] piece:\n\`\`\`json\n${ANSWER}\n\`\`\`\nAnything else?`), expected);
+  equal(readBought(receiptLink(APP, JSON.parse(ANSWER))), expected, 'links still work');
+});
+
+test('receipts: an answer that is not a list, or was cut short, says what to copy', () => {
+  for (const text of ['', 'There are no new clothes.', ANSWER.slice(0, -4), '[{"name": }]']) {
+    assert(thrown(() => readBought(text)).includes('Copy the whole answer'), text);
+  }
+  assert(thrown(() => readBought(`${APP}#add=%7B%7D`)).includes('Copy the whole link'), 'a broken link is still called a link');
+});
+
+test('receipts: pasting back the message meant for Claude is caught, not taken as clothes', () => {
+  assert(thrown(() => readBought(receiptRequest('2026-12-17'))).includes('message for Claude'));
+});
+
+test('receipts: the message says how far back to look, and fits in a link', () => {
+  const message = receiptRequest('2026-12-17');
+  assert(message.includes('17 December 2026'), message);
+  assert(encodeURIComponent(message).length < 8000, 'short enough to open Claude with');
+});
+
+test('receipts: each check starts a week before the newest receipt already added', () => {
+  const added = ['uniqlo|2026-11-03|top|blue|blue polo', 'arket|2026-12-20|top|white|t-shirt', 'gap|2026-12-01|top||polo'];
+  equal(checkFrom(added, '2026-12-26'), '2026-12-13');
+});
+
+test('receipts: with no receipts yet, or only ones dated in the future, a check covers three months', () => {
+  equal(checkFrom([], '2026-12-26'), '2026-09-27');
+  equal(checkFrom(['uniqlo|2027-05-01|top|blue|blue polo'], '2026-12-26'), '2026-09-27');
+});
+
+test('receipts: a piece added days ago is not counted again when Claude words its receipt differently', () => {
+  const first = bought('White T-shirt', { shop: 'Arket', date: '2026-12-20' });
+  const { inventory, added } = addReceipts([first], [], [], newIds());
+  equal(verdict(bought('White T-shirt', { shop: 'ARKET UK', date: '2026-12-20' }), inventory, added), ['similar', 'White T-shirt'], 'another name for the shop');
+  equal(verdict(bought('White T-shirt', { shop: 'Arket', date: '2026-12-22' }), inventory, added), ['similar', 'White T-shirt'], 'the day it was sent');
+  equal(verdict(bought('White T-shirt', { shop: 'Arket', date: '2026-12-28' }), inventory, added), ['another', 'White T-shirt'], 'over a week later is a new order');
 });

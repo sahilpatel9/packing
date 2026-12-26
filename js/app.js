@@ -11,7 +11,7 @@ import { initBuy, renderBuy, openSizesLink, openIdeasLink, openPricesLink } from
 import { isSizesLink } from './sizes.js';
 import { isIdeasLink } from './ideas.js';
 import { isPricesLink } from './prices.js';
-import { initReceipts, isReceiptLink, openReceipts } from './ui/receipts.js';
+import { initReceipts, isReceiptLink, openReceipts, resumeEmailCheck } from './ui/receipts.js';
 import { initSync } from './ui/sync.js';
 
 const VIEWS = ['plan', 'clothes', 'buy', 'trips'];
@@ -71,6 +71,7 @@ subscribe(renderAll);
 followOtherTabs();
 renderAll();
 showView();
+resumeEmailCheck();
 initSync();
 
 // Never reloads by itself: something may be half typed.

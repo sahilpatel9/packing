@@ -70,6 +70,17 @@ export function takeReopened() {
   }
 }
 
+// A phone may close the app while you are away in Claude, so a check of your email is remembered for a
+// while: without its panel there is nowhere to paste the answer.
+const CHECKING = 'packing.checking';
+const CHECK_LASTS = 3_600_000;
+export const saveChecking = (at) => write(CHECKING, at);
+export const forgetChecking = () => localStorage.removeItem(CHECKING);
+export function isChecking(now) {
+  const passed = now - Number(read(CHECKING, 0));
+  return passed >= 0 && passed < CHECK_LASTS;
+}
+
 export function exportData() {
   return { app: 'packing', version: 1, exportedAt: new Date().toISOString(), inventory: loadInventory(), trips: loadTrips(), prefs: loadPrefs() };
 }

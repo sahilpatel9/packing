@@ -239,6 +239,7 @@ p.empty { padding-top: 12px; }
 .wardrobe-head h1 { font-size: clamp(34px, 5.2vw, 60px); font-weight: 550; font-stretch: 90%; line-height: 1.02; letter-spacing: -0.04em; }
 .wardrobe-head h1 span { margin-left: 6px; color: var(--muted); font-size: 17px; font-weight: 500; font-stretch: 100%; letter-spacing: -0.01em; white-space: nowrap; }
 .wardrobe-head .tools button { width: auto; min-height: 44px; padding: 8px 20px; border-radius: 999px; font-size: 15px; }
+.wardrobe-head .tools a.quiet { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 20px; border-radius: 999px; color: var(--accent-deep); font-size: 15px; font-weight: 550; text-decoration: none; white-space: nowrap; }
 .wardrobe-head .tools .quiet { background: var(--surface); }
 .wardrobe-head .tools .quiet:hover { background: var(--tint); }
 
@@ -401,6 +402,13 @@ p.empty { padding-top: 12px; }
 #sync-off summary { width: fit-content; padding: 10px 0; color: var(--accent-deep); font-size: 14px; font-weight: 550; cursor: pointer; }
 #sync-off ol { display: grid; gap: 8px; margin: 4px 0 8px; padding-left: 22px; font-size: 14.5px; }
 html:has(dialog[open]) { overflow: hidden; }
+
+/* Check my email: what to do in Claude, and the way back. */
+#email-dialog[open] { display: grid; gap: 18px; }
+.steps { display: grid; gap: 10px; margin: 0; padding-left: 22px; }
+.steps li { padding-left: 4px; }
+.steps li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+#email-dialog .help button.link { padding: 0; font-size: inherit; }
 
 /* Clothes from email receipts: one group a receipt, with the button always in reach below a long list. */
 #receipts-title { margin-bottom: 8px; }
